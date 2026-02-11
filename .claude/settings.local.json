@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dir /s /b:*)",
+      "Bash(ls:*)",
+      "Bash(grep:*)",
+      "Bash(del:*)",
+      "Bash(sqlite3:*)",
+      "Bash(dotnet ef migrations add:*)",
+      "Bash(dotnet ef database:*)",
+      "Bash(dotnet ef migrations remove:*)",
+      "Bash(dotnet build:*)"
+    ]
+  }
+}

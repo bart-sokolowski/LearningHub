@@ -1,0 +1,50 @@
+﻿@inject JobApplicationManager.Services.ToastService ToastService
+
+<div class="toast-stack">
+    @foreach (var t in _toasts)
+    {
+        <div class="toast-item @t.CssClass">
+            <div class="toast-title">@t.Title</div>
+            <div class="toast-message">@t.Message</div>
+        </div>
+    }
+</div>
+
+@code {
+    private readonly List<ToastView> _toasts = new();
+
+    protected override void OnInitialized()
+    {
+        ToastService.OnShow += ShowToast;
+    }
+
+    private async void ShowToast(ToastMessage message)
+    {
+        var toast = new ToastView(message);
+        _toasts.Add(toast);
+        StateHasChanged();
+
+        await Task.Delay(3200);
+        _toasts.Remove(toast);
+        StateHasChanged();
+    }
+
+    private sealed class ToastView
+    {
+        public ToastView(ToastMessage message)
+        {
+            Title = message.Title;
+            Message = message.Message;
+            CssClass = message.Variant switch
+            {
+                ToastVariant.Success => "toast-success",
+                ToastVariant.Error => "toast-error",
+                _ => "toast-info"
+            };
+        }
+
+        public string Title { get; }
+        public string Message { get; }
+        public string CssClass { get; }
+    }
+}

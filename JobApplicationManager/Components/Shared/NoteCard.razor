@@ -1,0 +1,63 @@
+@using JobApplicationManager.Models.LearningHub
+
+<div class="application-card">
+    <div class="card-header">
+        <h3 class="company-name">@Note.Title</h3>
+        <span class="status-badge" style="background: var(--primary-light); color: var(--primary-dark);">
+            @Note.Category?.CategoryName
+        </span>
+    </div>
+
+    <div class="card-body">
+        <div class="info-row">
+            <span class="info-text">@Note.CreatedDateTime.ToLocalTime().ToString("MMM dd, yyyy")</span>
+        </div>
+
+        @if (LinkCount > 0)
+        {
+            <div class="info-row">
+                <span class="info-text">@LinkCount linked note(s)</span>
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(TruncatedDescription))
+        {
+            <div class="info-row">
+                <span class="info-text">@TruncatedDescription</span>
+            </div>
+        }
+    </div>
+
+    <div class="card-actions">
+        <button class="action-btn secondary" @onclick="() => OnPreview.InvokeAsync(Note)">
+            Preview
+        </button>
+        <button class="action-btn secondary" @onclick="() => OnEdit.InvokeAsync(Note)">
+            Edit
+        </button>
+        <button class="action-btn primary" @onclick="() => OnOpen.InvokeAsync(Note)">
+            Open
+        </button>
+    </div>
+</div>
+
+@code {
+    [Parameter] public Note Note { get; set; } = default!;
+    [Parameter] public int LinkCount { get; set; }
+    [Parameter] public int MaxLength { get; set; } = 180;
+    [Parameter] public EventCallback<Note> OnPreview { get; set; }
+    [Parameter] public EventCallback<Note> OnEdit { get; set; }
+    [Parameter] public EventCallback<Note> OnDelete { get; set; }
+    [Parameter] public EventCallback<Note> OnOpen { get; set; }
+
+    private string TruncatedDescription
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(Note.Description)) return string.Empty;
+            return Note.Description.Length <= MaxLength
+                ? Note.Description
+                : Note.Description.Substring(0, MaxLength).Trim() + "...";
+        }
+    }
+}

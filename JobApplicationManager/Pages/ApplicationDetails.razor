@@ -1,0 +1,410 @@
+﻿@page "/applications/{Id:int}"
+@rendermode InteractiveServer
+@using JobApplicationManager.Data
+@using JobApplicationManager.Models
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.JSInterop
+@inject ApplicationDbContext Db
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+
+<div class="form-container">
+    <div class="form-wrapper">
+        <div class="details-container">
+            @if (application == null)
+            {
+                <div class="loading-state">
+                    <div class="spinner"></div>
+                    <p>Loading application details...</p>
+                </div>
+            }
+            else
+            {
+                <!-- Header Section -->
+                <div class="page-header">
+                    <div class="header-content">
+                        <h1 class="company-title">@application.CompanyName</h1>
+                        <div class="status-pill status-@GetStatusClass(application.Status)">
+                            @application.Status.ToString()
+                        </div>
+                    </div>
+                    <a href="/applications" class="btn btn-secondary">
+                        <span class="back-icon">←</span>
+                        Back to Applications
+                    </a>
+                </div>
+
+                <!-- Main Content Grid -->
+                <div class="content-grid">
+                    <!-- Left Column: Application Details -->
+                    <div class="details-card">
+                        <h2 class="card-title">Application Information</h2>
+
+                        <div class="info-grid">
+                            @if (!string.IsNullOrEmpty(application.CompanyWebsite))
+                            {
+                                <div class="info-item">
+                                    <div class="info-label">Website</div>
+                                    <div class="info-value">
+                                        <a href="@application.CompanyWebsite" target="_blank" class="website-link">
+                                            @application.CompanyWebsite
+                                        </a>
+                                    </div>
+                                </div>
+                            }
+
+                            @if (!string.IsNullOrEmpty(application.HiringManager))
+                            {
+                                <div class="info-item">
+                                    <div class="info-label">Hiring Manager</div>
+                                    <div class="info-value">@application.HiringManager</div>
+                                </div>
+                            }
+
+                            @if (!string.IsNullOrEmpty(application.AppliedVia))
+                            {
+                                <div class="info-item">
+                                    <div class="info-label">Applied Via</div>
+                                    <div class="info-value">@application.AppliedVia</div>
+                                </div>
+                            }
+
+                            @if (!string.IsNullOrEmpty(application.SalaryBracket))
+                            {
+                                <div class="info-item">
+                                    <div class="info-label">Salary Range</div>
+                                    <div class="info-value salary">@application.SalaryBracket</div>
+                                </div>
+                            }
+
+                            @if (application.WorkMode.HasValue)
+                            {
+                                <div class="info-item">
+                                    <div class="info-label">Work Mode</div>
+                                    <div class="info-value">@GetWorkModeDisplay(application.WorkMode.Value)</div>
+                                </div>
+                            }
+
+                            <div class="info-item">
+                                <div class="info-label">Applied Date</div>
+                                <div class="info-value">@application.AppliedDate.ToString("MMMM dd, yyyy")</div>
+                            </div>
+
+                            <div class="info-item">
+                                <div class="info-label">Created</div>
+                                <div class="info-value">@application.CreatedAt.ToString("MMMM dd, yyyy 'at' h:mm tt")</div>
+                            </div>
+
+                            @if (!string.IsNullOrEmpty(application.Notes))
+                            {
+                                <div class="info-item">
+                                    <div class="info-label">Notes</div>
+                                    <div class="info-value notes">@application.Notes</div>
+                                </div>
+                            }
+                        </div>
+
+                        <!-- Quick Actions -->
+                        <div class="quick-actions">
+                            <h3 class="actions-title">Quick Actions</h3>
+                            <div class="action-buttons">
+                                <button class="action-btn" @onclick="() => UpdateStatus(ApplicationStatus.InterviewScheduled)">
+                                    Schedule Interview
+                                </button>
+                                <button class="action-btn" @onclick="() => UpdateStatus(ApplicationStatus.OfferReceived)">
+                                    Mark as Offer
+                                </button>
+                                <button class="action-btn danger" @onclick="() => UpdateStatus(ApplicationStatus.Rejected)">
+                                    Mark Rejected
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Delete Application -->
+                        <div class="quick-actions">
+                            <div class="action-buttons">
+                                @if (confirmingDelete)
+                                {
+                                    <p class="delete-confirm-text">Are you sure? This will permanently delete this application and all its updates.</p>
+                                    <button class="action-btn danger" @onclick="DeleteApplication">
+                                        Yes, Delete
+                                    </button>
+                                    <button class="action-btn" @onclick="() => confirmingDelete = false">
+                                        Cancel
+                                    </button>
+                                }
+                                else
+                                {
+                                    <button class="action-btn danger" @onclick="() => confirmingDelete = true">
+                                        Delete Application
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Column: Updates Timeline -->
+                    <div class="timeline-card">
+                        <h2 class="card-title">Activity Timeline</h2>
+
+                        <!-- Add Update Form -->
+                        <div class="add-update-section">
+                            <EditForm Model="newUpdate" OnValidSubmit="AddUpdate" FormName="UpdateForm">
+                                <div class="form-group">
+                                    <label class="form-label">Add a new update</label>
+                                    <InputTextArea class="update-textarea"
+                                                   @bind-Value="newUpdate.Note"
+                                                   placeholder="Record interview notes, follow-up details, or any updates..."
+                                                   rows="4" />
+                                </div>
+                                <button class="submit-btn" type="submit">
+                                    Add Update
+                                </button>
+                            </EditForm>
+                        </div>
+
+                        <!-- Timeline -->
+                        <div class="timeline" id="timeline-container">
+                            @if (updates.Any())
+                            {
+                                @foreach (var update in updates)
+                                {
+                                    <div class="timeline-item" data-id="@update.Id">
+                                        <div class="timeline-drag-handle" title="Drag to reorder">&#x2630;</div>
+                                        <div class="timeline-marker"></div>
+                                        <div class="timeline-content">
+                                            <div class="timeline-header">
+                                                <div class="timeline-header-left">
+                                                    <span class="timeline-date">
+                                                        @GetRelativeTime(update.CreatedAt)
+                                                    </span>
+                                                    <span class="timeline-time">
+                                                        @update.CreatedAt.ToLocalTime().ToString("h:mm tt")
+                                                    </span>
+                                                </div>
+                                                <button class="delete-btn" @onclick="() => DeleteUpdate(update.Id)" title="Delete update">
+                                                    &times;
+                                                </button>
+                                            </div>
+                                            <div class="timeline-text">@update.Note</div>
+                                        </div>
+                                    </div>
+                                }
+                            }
+                            else
+                            {
+                                <div class="empty-state">
+                                    <div class="empty-icon">&mdash;</div>
+                                    <p class="empty-text">No updates yet</p>
+                                    <p class="empty-subtext">Add your first update to start tracking progress</p>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    JobApplication application;
+    List<ApplicationUpdate> updates = new();
+    bool confirmingDelete = false;
+    private DotNetObjectReference<ApplicationDetails>? dotNetRef;
+
+    [SupplyParameterFromForm]
+    ApplicationUpdate newUpdate { get; set; }
+
+    protected override void OnInitialized()
+    {
+        newUpdate ??= new ApplicationUpdate();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        application = await Db.JobApplications.FindAsync(Id);
+        if (application != null)
+        {
+            await LoadUpdates();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && updates.Any())
+        {
+            dotNetRef = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("initTimelineSortable", dotNetRef);
+        }
+    }
+
+    async Task LoadUpdates()
+    {
+        updates = await Db.ApplicationUpdates
+            .Where(u => u.JobApplicationId == Id)
+            .OrderBy(u => u.SortOrder)
+            .ThenByDescending(u => u.CreatedAt)
+            .ToListAsync();
+    }
+
+    [JSInvokable]
+    public async Task UpdateOrder(int[] itemIds)
+    {
+        for (int i = 0; i < itemIds.Length; i++)
+        {
+            var update = await Db.ApplicationUpdates.FindAsync(itemIds[i]);
+            if (update != null)
+            {
+                update.SortOrder = i;
+            }
+        }
+        await Db.SaveChangesAsync();
+        await LoadUpdates();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("disposeTimelineSortable");
+        }
+        catch
+        {
+            // Ignore errors during disposal
+        }
+        dotNetRef?.Dispose();
+    }
+
+    async Task AddUpdate()
+    {
+        if (application == null || string.IsNullOrWhiteSpace(newUpdate.Note)) return;
+
+        newUpdate.JobApplicationId = application.Id;
+        newUpdate.CreatedAt = DateTime.UtcNow;
+        newUpdate.SortOrder = 0;
+
+        // Shift existing items down
+        foreach (var u in updates)
+        {
+            u.SortOrder++;
+        }
+
+        Db.ApplicationUpdates.Add(newUpdate);
+        await Db.SaveChangesAsync();
+        await LoadUpdates();
+
+        newUpdate = new ApplicationUpdate();
+
+        // Reinitialize sortable after adding
+        if (dotNetRef != null)
+        {
+            await JS.InvokeVoidAsync("initTimelineSortable", dotNetRef);
+        }
+    }
+
+    async Task DeleteUpdate(int updateId)
+    {
+        var updateToDelete = await Db.ApplicationUpdates.FindAsync(updateId);
+        if (updateToDelete != null)
+        {
+            Db.ApplicationUpdates.Remove(updateToDelete);
+            await Db.SaveChangesAsync();
+            await LoadUpdates();
+        }
+    }
+
+    async Task UpdateStatus(ApplicationStatus newStatus)
+    {
+        if (application == null) return;
+
+        application.Status = newStatus;
+        Db.JobApplications.Update(application);
+        await Db.SaveChangesAsync();
+
+        // Add an automatic update with appropriate message
+        var statusMessage = newStatus switch
+        {
+            ApplicationStatus.InterviewScheduled => "Interview scheduled",
+            ApplicationStatus.OfferReceived => "Offer received",
+            ApplicationStatus.Rejected => "Application rejected",
+            _ => $"Status changed to {newStatus}"
+        };
+
+        var autoUpdate = new ApplicationUpdate
+        {
+            JobApplicationId = application.Id,
+            Note = statusMessage,
+            CreatedAt = DateTime.UtcNow,
+            SortOrder = 0
+        };
+
+        // Shift existing items down
+        foreach (var u in updates)
+        {
+            u.SortOrder++;
+        }
+
+        Db.ApplicationUpdates.Add(autoUpdate);
+        await Db.SaveChangesAsync();
+        await LoadUpdates();
+
+        // Reinitialize sortable after adding
+        if (dotNetRef != null)
+        {
+            await JS.InvokeVoidAsync("initTimelineSortable", dotNetRef);
+        }
+    }
+
+    async Task DeleteApplication()
+    {
+        if (application == null) return;
+
+        var relatedUpdates = Db.ApplicationUpdates.Where(u => u.JobApplicationId == application.Id);
+        Db.ApplicationUpdates.RemoveRange(relatedUpdates);
+        Db.JobApplications.Remove(application);
+        await Db.SaveChangesAsync();
+
+        Navigation.NavigateTo("/applications");
+    }
+
+    string GetStatusClass(ApplicationStatus status)
+    {
+        return char.ToLower(status.ToString()[0]) + status.ToString().Substring(1);
+    }
+
+    string GetRelativeTime(DateTime dateTime)
+    {
+        var timeSpan = DateTime.UtcNow - dateTime;
+
+        if (timeSpan.TotalMinutes < 1)
+            return "Just now";
+        if (timeSpan.TotalMinutes < 60)
+            return $"{(int)timeSpan.TotalMinutes}m ago";
+        if (timeSpan.TotalHours < 24)
+            return $"{(int)timeSpan.TotalHours}h ago";
+        if (timeSpan.TotalDays < 7)
+            return $"{(int)timeSpan.TotalDays}d ago";
+        if (timeSpan.TotalDays < 30)
+            return $"{(int)(timeSpan.TotalDays / 7)}w ago";
+
+        return dateTime.ToLocalTime().ToString("MMM dd, yyyy");
+    }
+
+    string GetWorkModeDisplay(WorkMode mode)
+    {
+        return mode switch
+        {
+            WorkMode.OnSite => "On-site",
+            WorkMode.Hybrid => "Hybrid",
+            WorkMode.Remote => "Remote",
+            WorkMode.Other => "Other",
+            _ => mode.ToString()
+        };
+    }
+}

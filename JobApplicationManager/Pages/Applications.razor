@@ -1,0 +1,378 @@
+﻿@page "/applications"
+@rendermode InteractiveServer
+@using JobApplicationManager.Data
+@using JobApplicationManager.Models
+@inject ApplicationDbContext Db
+
+<div class="form-container">
+    <div class="form-wrapper">
+
+
+<div class="applications-container">
+    <!-- Header Section -->
+    <div class="page-header">
+        <div class="header-content">
+            <h1 class="page-title">My Applications</h1>
+            <p class="page-subtitle">Manage and track all your job applications</p>
+        </div>
+        <a href="/applications/new" class="btn-new">
+            <span class="btn-icon">+</span>
+            New Application
+        </a>
+    </div>
+
+    @if (loading)
+    {
+        <div class="loading-state">
+            <div class="spinner"></div>
+            <p>Loading your applications...</p>
+        </div>
+    }
+    else
+    {
+        <!-- Search and Filter Bar -->
+        <div class="controls-bar">
+            <div class="search-box">
+                <input type="text"
+                       class="search-input"
+                       placeholder="Search companies..."
+                       @bind="searchQuery"
+                       @bind:event="oninput"
+                       @onkeyup="ApplyFilters" />
+                @if (!string.IsNullOrEmpty(searchQuery))
+                {
+                    <button class="clear-search" @onclick="ClearSearch">✕</button>
+                }
+            </div>
+
+            <div class="filter-group">
+                <label class="filter-label">Status:</label>
+                <select class="filter-select" @bind="selectedStatus" @bind:after="ApplyFilters">
+                    <option value="">All Statuses</option>
+                    @foreach (var status in Enum.GetValues(typeof(ApplicationStatus)).Cast<ApplicationStatus>())
+                    {
+                        <option value="@status">@GetStatusDisplay(status)</option>
+                    }
+                </select>
+            </div>
+
+            <div class="sort-group">
+                <label class="filter-label">Sort:</label>
+                <select class="filter-select" @bind="sortBy" @bind:after="ApplyFilters">
+                    <option value="newest">Newest First</option>
+                    <option value="oldest">Oldest First</option>
+                    <option value="company">Company A-Z</option>
+                    <option value="status">Status</option>
+                </select>
+            </div>
+
+            <div class="checkbox-group">
+                <label class="checkbox-label">
+                    <input type="checkbox" @bind="activeOnly" @bind:after="ApplyFilters" />
+                    <span>Active only</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- Results Count -->
+        <div class="results-info">
+            <span class="results-count">
+                Showing @filteredApplications.Count of @applications.Count applications
+            </span>
+            @if (filteredApplications.Count != applications.Count)
+            {
+                <button class="clear-filters" @onclick="ClearFilters">Clear Filters</button>
+            }
+        </div>
+
+        <!-- Applications Grid -->
+        @if (filteredApplications.Any())
+        {
+            <div class="applications-grid">
+                @foreach (var app in filteredApplications)
+                {
+                    <div class="application-card status-@GetStatusClass(app.Status)">
+                        <div class="card-header">
+                            <h3 class="company-name">@app.CompanyName</h3>
+                            <span class="status-badge status-@GetStatusClass(app.Status)">
+                                @GetStatusDisplay(app.Status)
+                            </span>
+                        </div>
+
+                        <div class="card-body">
+                            <div class="info-row">
+                                <span class="info-text">Applied @app.AppliedDate.ToString("MMM dd, yyyy")</span>
+                            </div>
+
+                            @if (!string.IsNullOrEmpty(app.AppliedVia))
+                            {
+                                <div class="info-row">
+                                    <span class="info-text">Via: @app.AppliedVia</span>
+                                </div>
+                            }
+
+                            @if (!string.IsNullOrEmpty(app.SalaryBracket))
+                            {
+                                <div class="info-row">
+                                    <span class="info-text">@app.SalaryBracket</span>
+                                </div>
+                            }
+
+                            <div class="info-row">
+                                <span class="info-text">Created @GetRelativeTime(app.CreatedAt)</span>
+                            </div>
+                        </div>
+
+                        <div class="card-actions">
+                            <button class="action-btn secondary" @onclick="() => OpenPreview(app)">
+                                Preview
+                            </button>
+                            <a href="/applications/edit/@app.Id" class="action-btn secondary">
+                                Edit
+                            </a>
+                            <a href="/applications/@app.Id" class="action-btn primary">
+                                Open
+                            </a>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="empty-state">
+                <div class="empty-icon">&mdash;</div>
+                <h3 class="empty-title">No applications found</h3>
+                <p class="empty-text">
+                    @if (!string.IsNullOrEmpty(searchQuery) || !string.IsNullOrEmpty(selectedStatus))
+                    {
+                        <text>Try adjusting your search or filters</text>
+                    }
+                    else
+                    {
+                        <text>Start tracking your job search by adding your first application</text>
+                    }
+                </p>
+                @if (string.IsNullOrEmpty(searchQuery) && string.IsNullOrEmpty(selectedStatus))
+                {
+                    <a href="/applications/new" class="btn-new">
+                        <span class="btn-icon">+</span>
+                        Add Your First Application
+                    </a>
+                }
+            </div>
+        }
+    }
+</div>
+
+@* ── Preview Modal ── *@
+@if (showPreviewModal && previewApp != null)
+{
+    <div class="modal-backdrop-custom" @onclick="ClosePreview"></div>
+    <div class="modal-custom">
+        <div class="modal-card">
+            <div class="modal-header-custom">
+                <h4 class="modal-title-custom">@previewApp.CompanyName</h4>
+                <button class="modal-close-btn" @onclick="ClosePreview">&times;</button>
+            </div>
+
+            <div class="preview-body">
+                <div class="preview-meta">
+                    <span class="status-badge status-@GetStatusClass(previewApp.Status)">
+                        @GetStatusDisplay(previewApp.Status)
+                    </span>
+                    <span class="preview-date">Applied @previewApp.AppliedDate.ToString("MMM dd, yyyy")</span>
+                </div>
+
+                <div class="preview-section">
+                    <h6 class="preview-section-title">Details</h6>
+                    <div class="preview-details-grid">
+                        @if (!string.IsNullOrEmpty(previewApp.AppliedVia))
+                        {
+                            <div class="preview-detail">
+                                <span class="preview-detail-label">Applied Via</span>
+                                <span class="preview-detail-value">@previewApp.AppliedVia</span>
+                            </div>
+                        }
+                        @if (!string.IsNullOrEmpty(previewApp.SalaryBracket))
+                        {
+                            <div class="preview-detail">
+                                <span class="preview-detail-label">Salary</span>
+                                <span class="preview-detail-value">@previewApp.SalaryBracket</span>
+                            </div>
+                        }
+                        @if (previewApp.WorkMode.HasValue)
+                        {
+                            <div class="preview-detail">
+                                <span class="preview-detail-label">Work Mode</span>
+                                <span class="preview-detail-value">@previewApp.WorkMode</span>
+                            </div>
+                        }
+                        @if (!string.IsNullOrEmpty(previewApp.HiringManager))
+                        {
+                            <div class="preview-detail">
+                                <span class="preview-detail-label">Hiring Manager</span>
+                                <span class="preview-detail-value">@previewApp.HiringManager</span>
+                            </div>
+                        }
+                        @if (!string.IsNullOrEmpty(previewApp.CompanyWebsite))
+                        {
+                            <div class="preview-detail">
+                                <span class="preview-detail-label">Website</span>
+                                <span class="preview-detail-value">
+                                    <a href="@previewApp.CompanyWebsite" target="_blank" rel="noopener">@previewApp.CompanyWebsite</a>
+                                </span>
+                            </div>
+                        }
+                        <div class="preview-detail">
+                            <span class="preview-detail-label">Created</span>
+                            <span class="preview-detail-value">@GetRelativeTime(previewApp.CreatedAt)</span>
+                        </div>
+                    </div>
+                </div>
+
+                @if (!string.IsNullOrEmpty(previewApp.Notes))
+                {
+                    <div class="preview-section">
+                        <h6 class="preview-section-title">Notes</h6>
+                        <div class="preview-notes">@previewApp.Notes</div>
+                    </div>
+                }
+
+                <div class="preview-footer">
+                    <a href="/applications/edit/@previewApp.Id" class="btn btn-secondary">Edit</a>
+                    <a href="/applications/@previewApp.Id" class="btn btn-primary">Open</a>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+    </div>
+</div>
+
+@code {
+    bool loading = true;
+    List<JobApplication> applications = new();
+    List<JobApplication> filteredApplications = new();
+
+    string searchQuery = "";
+    string selectedStatus = "";
+    string sortBy = "newest";
+    bool activeOnly = true;
+
+    bool showPreviewModal = false;
+    JobApplication? previewApp;
+    
+    protected override async Task OnInitializedAsync()
+    {
+        loading = true;
+        applications = await Db.JobApplications.OrderByDescending(j => j.AppliedDate).ToListAsync();
+        ApplyFilters();
+        loading = false;
+    }
+    
+    void ApplyFilters()
+    {
+        filteredApplications = applications;
+
+        // Apply search filter
+        if (!string.IsNullOrWhiteSpace(searchQuery))
+        {
+            filteredApplications = filteredApplications
+                .Where(a => a.CompanyName.Contains(searchQuery, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+
+        // Apply status filter
+        if (!string.IsNullOrEmpty(selectedStatus))
+        {
+            if (Enum.TryParse<ApplicationStatus>(selectedStatus, out var status))
+            {
+                filteredApplications = filteredApplications.Where(a => a.Status == status).ToList();
+            }
+        }
+
+        // Apply active only filter
+        if (activeOnly)
+        {
+            filteredApplications = filteredApplications
+                .Where(a => a.Status != ApplicationStatus.Archived && a.Status != ApplicationStatus.Rejected)
+                .ToList();
+        }
+
+        // Apply sorting
+        filteredApplications = sortBy switch
+        {
+            "oldest" => filteredApplications.OrderBy(a => a.AppliedDate).ToList(),
+            "company" => filteredApplications.OrderBy(a => a.CompanyName).ToList(),
+            "status" => filteredApplications.OrderBy(a => a.Status).ToList(),
+            _ => filteredApplications.OrderByDescending(a => a.AppliedDate).ToList()
+        };
+    }
+
+    void OpenPreview(JobApplication app)
+    {
+        previewApp = app;
+        showPreviewModal = true;
+    }
+
+    void ClosePreview()
+    {
+        showPreviewModal = false;
+        previewApp = null;
+    }
+
+    void ClearSearch()
+    {
+        searchQuery = "";
+        ApplyFilters();
+    }
+
+    void ClearFilters()
+    {
+        searchQuery = "";
+        selectedStatus = "";
+        sortBy = "newest";
+        activeOnly = false;
+        ApplyFilters();
+    }
+
+    string GetStatusClass(ApplicationStatus status)
+    {
+        return char.ToLower(status.ToString()[0]) + status.ToString().Substring(1);
+    }
+
+    string GetStatusDisplay(ApplicationStatus status)
+    {
+        return status switch
+        {
+            ApplicationStatus.Created => "Created",
+            ApplicationStatus.ResponseReceived => "Response Received",
+            ApplicationStatus.InterviewScheduled => "Interview Scheduled",
+            ApplicationStatus.OfferReceived => "Offer Received",
+            ApplicationStatus.Accepted => "Accepted",
+            ApplicationStatus.Rejected => "Rejected",
+            ApplicationStatus.Archived => "Archived",
+            _ => status.ToString()
+        };
+    }
+
+    string GetRelativeTime(DateTime dateTime)
+    {
+        var timeSpan = DateTime.UtcNow - dateTime;
+        
+        if (timeSpan.TotalMinutes < 1)
+            return "just now";
+        if (timeSpan.TotalMinutes < 60)
+            return $"{(int)timeSpan.TotalMinutes}m ago";
+        if (timeSpan.TotalHours < 24)
+            return $"{(int)timeSpan.TotalHours}h ago";
+        if (timeSpan.TotalDays < 7)
+            return $"{(int)timeSpan.TotalDays}d ago";
+        if (timeSpan.TotalDays < 30)
+            return $"{(int)(timeSpan.TotalDays / 7)}w ago";
+        
+        return dateTime.ToLocalTime().ToString("MMM dd, yyyy");
+    }
+}

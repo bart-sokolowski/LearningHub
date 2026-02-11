@@ -1,0 +1,289 @@
+@page "/notes/{Id:guid}"
+@rendermode InteractiveServer
+
+@using JobApplicationManager.Models.LearningHub
+@using JobApplicationManager.Services
+@using Microsoft.AspNetCore.Components.Forms
+@inject INotesService NotesService
+@inject ILinkedNotesService LinkedNotesService
+@inject ICategoryService CategoryService
+@inject ToastService ToastService
+@inject NavigationManager Navigation
+
+<div class="form-container">
+    <div class="form-wrapper">
+        <div class="details-container">
+            @if (note == null)
+            {
+                <div class="loading-state">
+                    <div class="spinner"></div>
+                    <p>Loading note details...</p>
+                </div>
+            }
+            else
+            {
+                <!-- Header Section -->
+                <div class="page-header">
+                    <div class="header-content">
+                        <h1 class="company-title">@note.Title</h1>
+                        <div style="display: flex; align-items: center; gap: 0.75rem; margin-top: 0.5rem;">
+                            <span class="status-badge" style="background: var(--primary-light); color: var(--primary-dark);">
+                                @note.Category?.CategoryName
+                            </span>
+                            <span style="font-size: 0.875rem; color: var(--gray-500);">
+                                @note.CreatedDateTime.ToLocalTime().ToString("f")
+                            </span>
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                        <button class="action-btn secondary" style="border: 2px solid var(--gray-200);" @onclick="OpenEditModal">
+                            Edit
+                        </button>
+                        <button class="action-btn danger" style="border: 2px solid var(--danger);" @onclick="OpenDeleteModal">
+                            Delete
+                        </button>
+                        <a href="/notes" class="btn btn-secondary">
+                            <span class="back-icon">&larr;</span>
+                            Back to Notes
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Main Content Grid -->
+                <div class="content-grid">
+                    <!-- Left Column: Note Details -->
+                    <div class="details-card">
+                        <h2 class="card-title">Description</h2>
+                        <div class="note-description">@note.Description</div>
+                    </div>
+
+                    <!-- Right Column: Add Connection -->
+                    <div class="timeline-card">
+                        <h2 class="card-title">Add Connection</h2>
+
+                        <div class="add-update-section">
+                            <div class="form-group">
+                                <label class="field-label">Select a note to link</label>
+                                <select class="field-select" @bind="selectedLinkNoteId">
+                                    <option value="">Select note...</option>
+                                    @foreach (var n in linkableNotes)
+                                    {
+                                        <option value="@n.Id">@n.Title (@(n.Category?.CategoryName ?? "\u2014"))</option>
+                                    }
+                                </select>
+                            </div>
+                            <button class="submit-btn" @onclick="AddLinkAsync" disabled="@(!selectedLinkNoteId.HasValue)">
+                                Link Note
+                            </button>
+                        </div>
+
+                        @if (!linkableNotes.Any())
+                        {
+                            <div class="empty-state" style="padding: 2rem 1rem;">
+                                <div class="empty-icon">&mdash;</div>
+                                <p class="empty-text" style="margin: 0;">All notes are already linked</p>
+                            </div>
+                        }
+
+                        <!-- Linked Notes -->
+                        <div class="quick-actions">
+                            <h3 class="actions-title">Linked Notes</h3>
+                            @if (!linkedNotes.Any())
+                            {
+                                <p style="color: var(--gray-500); font-size: 0.875rem;">No linked notes yet.</p>
+                            }
+                            else
+                            {
+                                <div class="linked-chips">
+                                    @foreach (var ln in linkedNotes)
+                                    {
+                                        <div class="linked-chip-removable">
+                                            <a class="website-link" href="@($"/notes/{ln.Id}")">
+                                                @ln.Title
+                                            </a>
+                                            <span class="linked-chip-cat">@(ln.Category?.CategoryName ?? "")</span>
+                                            <button class="linked-chip-remove" title="Remove link" @onclick="() => RemoveLinkAsync(ln.Id)">
+                                                &times;
+                                            </button>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@* ── Edit Modal ── *@
+@if (showEditModal && editNote != null)
+{
+    <div class="modal-backdrop-custom" @onclick="CloseEditModal"></div>
+    <div class="modal-custom">
+        <div class="modal-card modal-card-lg">
+            <div class="modal-header-custom">
+                <h4 class="modal-title-custom">Edit Note</h4>
+                <button class="modal-close-btn" @onclick="CloseEditModal">&times;</button>
+            </div>
+            <EditForm Model="editNote" OnValidSubmit="SaveEditAsync">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <div class="form-grid" style="gap: 1rem;">
+                    <div class="form-field">
+                        <label class="field-label required">Title</label>
+                        <InputText class="field-input" @bind-Value="editNote.Title" />
+                    </div>
+                    <div class="form-field">
+                        <label class="field-label required">Category</label>
+                        <InputSelect class="field-select" @bind-Value="editCategoryId">
+                            @foreach (var c in categories)
+                            {
+                                <option value="@c.Id">@c.CategoryName</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    <div class="form-field full-width">
+                        <label class="field-label required">Description</label>
+                        <InputTextArea class="field-input" rows="4" @bind-Value="editNote.Description" />
+                    </div>
+                    <div class="form-field full-width">
+                        <div class="form-actions">
+                            <button class="btn btn-secondary" type="button" @onclick="CloseEditModal">Cancel</button>
+                            <button class="btn btn-primary" type="submit">Save Changes</button>
+                        </div>
+                    </div>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@* ── Delete Modal ── *@
+@if (showDeleteModal && note != null)
+{
+    <div class="modal-backdrop-custom" @onclick="CloseDeleteModal"></div>
+    <div class="modal-custom">
+        <div class="modal-card">
+            <div class="modal-header-custom">
+                <h4 class="modal-title-custom">Delete Note</h4>
+                <button class="modal-close-btn" @onclick="CloseDeleteModal">&times;</button>
+            </div>
+            <p style="color: var(--gray-700); line-height: 1.6;">
+                Are you sure you want to delete <strong>@note.Title</strong>?
+                This will also remove all its links. This cannot be undone.
+            </p>
+            <div class="form-actions">
+                <button class="btn btn-secondary" @onclick="CloseDeleteModal">Cancel</button>
+                <button class="action-btn danger" style="border: 2px solid var(--danger);" @onclick="ConfirmDeleteAsync">Delete</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private Note? note;
+    private List<Note> linkedNotes = new();
+    private List<Note> linkableNotes = new();
+    private List<Category> categories = new();
+    private Guid? selectedLinkNoteId;
+
+    private bool showEditModal;
+    private Note? editNote;
+    private Guid editCategoryId;
+
+    private bool showDeleteModal;
+
+    protected override async Task OnInitializedAsync()
+    {
+        categories = (await CategoryService.GetAllAsync()).ToList();
+        await LoadNoteAsync();
+    }
+
+    private async Task LoadNoteAsync()
+    {
+        note = await NotesService.GetAsync(Id);
+        if (note == null) return;
+        linkedNotes = (await NotesService.GetConnectedNotesAsync(note.Id)).ToList();
+
+        var allOthers = (await NotesService.GetAllExceptAsync(note.Id)).ToList();
+        var linkedIds = linkedNotes.Select(n => n.Id).ToHashSet();
+        linkableNotes = allOthers.Where(n => !linkedIds.Contains(n.Id)).ToList();
+    }
+
+    private async Task AddLinkAsync()
+    {
+        if (note == null || !selectedLinkNoteId.HasValue) return;
+
+        await LinkedNotesService.CreateAsync(new LinkedNote
+        {
+            Id = Guid.NewGuid(),
+            SourceNoteId = note.Id,
+            TargetNoteId = selectedLinkNoteId.Value,
+            CreatedDateTime = DateTime.UtcNow
+        });
+
+        ToastService.ShowSuccess("Link added.");
+        selectedLinkNoteId = null;
+        await LoadNoteAsync();
+    }
+
+    private async Task RemoveLinkAsync(Guid linkedNoteId)
+    {
+        if (note == null) return;
+
+        var links = await LinkedNotesService.GetByNoteAsync(note.Id);
+        var link = links.FirstOrDefault(l =>
+            (l.SourceNoteId == note.Id && l.TargetNoteId == linkedNoteId) ||
+            (l.TargetNoteId == note.Id && l.SourceNoteId == linkedNoteId));
+
+        if (link != null)
+        {
+            await LinkedNotesService.DeleteAsync(link.Id);
+            ToastService.ShowSuccess("Link removed.");
+            await LoadNoteAsync();
+        }
+    }
+
+    private void OpenEditModal()
+    {
+        if (note == null) return;
+        editNote = new Note
+        {
+            Id = note.Id,
+            Title = note.Title,
+            Description = note.Description,
+            CategoryId = note.CategoryId,
+            CreatedDateTime = note.CreatedDateTime
+        };
+        editCategoryId = note.CategoryId;
+        showEditModal = true;
+    }
+
+    private void CloseEditModal() => showEditModal = false;
+
+    private async Task SaveEditAsync()
+    {
+        if (editNote == null) return;
+        editNote.CategoryId = editCategoryId;
+        await NotesService.UpdateAsync(editNote);
+        ToastService.ShowSuccess("Note updated.");
+        showEditModal = false;
+        await LoadNoteAsync();
+    }
+
+    private void OpenDeleteModal() => showDeleteModal = true;
+
+    private void CloseDeleteModal() => showDeleteModal = false;
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (note == null) return;
+        await NotesService.DeleteAsync(note.Id);
+        ToastService.ShowSuccess("Note deleted.");
+        Navigation.NavigateTo("/notes");
+    }
+}

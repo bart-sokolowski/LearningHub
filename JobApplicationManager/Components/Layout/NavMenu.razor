@@ -1,0 +1,260 @@
+﻿<div class="sidebar">
+    <!-- Brand Header -->
+    <div class="brand-header">
+        <div class="brand-icon">JT</div>
+        <div class="brand-content">
+            <h1 class="brand-title">JobTracker</h1>
+            <p class="brand-subtitle">Career Manager</p>
+        </div>
+    </div>
+
+    <!-- Navigation Menu -->
+    <nav class="nav-menu">
+        <div class="nav-section">
+            <span class="nav-section-label">Main</span>
+
+            <NavLink class="nav-item" href="/" Match="NavLinkMatch.All">
+                <span class="nav-text">Dashboard</span>
+                <span class="nav-indicator"></span>
+            </NavLink>
+
+            <NavLink class="nav-item" href="/applications">
+                <span class="nav-text">All Applications</span>
+                <span class="nav-indicator"></span>
+            </NavLink>
+
+            <NavLink class="nav-item" href="/notes">
+                <span class="nav-text">Notes</span>
+                <span class="nav-indicator"></span>
+            </NavLink>
+        </div>
+
+        <div class="nav-section">
+            <span class="nav-section-label">Quick Actions</span>
+
+            <NavLink class="nav-item" href="/applications/new">
+                <span class="nav-icon">+</span>
+                <span class="nav-text">New Application</span>
+                <span class="nav-indicator"></span>
+            </NavLink>
+        </div>
+    </nav>
+</div>
+
+<style>
+    :root {
+        --sidebar-width: 280px;
+        --sidebar-bg: #1e293b;
+        --sidebar-text: #e2e8f0;
+        --sidebar-text-muted: #94a3b8;
+        --sidebar-hover: #334155;
+        --sidebar-active: #3b82f6;
+        --sidebar-active-bg: rgba(59, 130, 246, 0.1);
+        --sidebar-border: #334155;
+    }
+
+    .sidebar {
+        width: var(--sidebar-width);
+        height: 100vh;
+        background: var(--sidebar-bg);
+        display: flex;
+        flex-direction: column;
+        position: fixed;
+        left: 0;
+        top: 0;
+        border-right: 1px solid var(--sidebar-border);
+        overflow-y: auto;
+    }
+
+    /* Brand Header */
+    .brand-header {
+        padding: 2rem 1.5rem;
+        border-bottom: 1px solid var(--sidebar-border);
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        background: linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, transparent 100%);
+    }
+
+    .brand-icon {
+        font-size: 1rem;
+        font-weight: 700;
+        line-height: 1;
+        width: 2.5rem;
+        height: 2.5rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--sidebar-active);
+        color: white;
+        border-radius: 6px;
+        letter-spacing: 0.05em;
+    }
+
+    .brand-content {
+        flex: 1;
+    }
+
+    .brand-title {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--sidebar-text);
+        margin: 0 0 0.25rem 0;
+        letter-spacing: -0.02em;
+    }
+
+    .brand-subtitle {
+        font-size: 0.75rem;
+        color: var(--sidebar-text-muted);
+        margin: 0;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        font-weight: 600;
+    }
+
+    /* Navigation Menu */
+    .nav-menu {
+        flex: 1;
+        padding: 1.5rem 0;
+    }
+
+    .nav-section {
+        margin-bottom: 2rem;
+    }
+
+        .nav-section:last-child {
+            margin-bottom: 0;
+        }
+
+    .nav-section-label {
+        display: block;
+        padding: 0.5rem 1.5rem;
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: var(--sidebar-text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+    }
+
+    .nav-item {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.875rem 1.5rem;
+        color: var(--sidebar-text);
+        text-decoration: none;
+        transition: all 0.2s ease;
+        position: relative;
+        margin: 0.25rem 0.75rem;
+        border-radius: 10px;
+    }
+
+        .nav-item:hover {
+            background: var(--sidebar-hover);
+            color: white;
+        }
+
+        .nav-item.active {
+            background: var(--sidebar-active-bg);
+            color: var(--sidebar-active);
+            font-weight: 600;
+        }
+
+            .nav-item.active .nav-indicator {
+                opacity: 1;
+            }
+
+    .nav-icon {
+        font-size: 1.25rem;
+        line-height: 1;
+        width: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .nav-text {
+        flex: 1;
+        font-size: 0.9375rem;
+    }
+
+    .nav-indicator {
+        width: 6px;
+        height: 6px;
+        background: var(--sidebar-active);
+        border-radius: 50%;
+        opacity: 0;
+        transition: opacity 0.2s ease;
+    }
+
+    /* Sidebar Footer */
+    .sidebar-footer {
+        padding: 1.5rem;
+        border-top: 1px solid var(--sidebar-border);
+        background: rgba(0, 0, 0, 0.2);
+    }
+
+    .footer-stats {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .stat-item {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem;
+        background: rgba(255, 255, 255, 0.05);
+        border-radius: 8px;
+    }
+
+    .stat-icon {
+        font-size: 1.25rem;
+        line-height: 1;
+    }
+
+    .stat-text {
+        font-size: 0.875rem;
+        color: var(--sidebar-text-muted);
+    }
+
+    /* Scrollbar Styling */
+    .sidebar::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    .sidebar::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    .sidebar::-webkit-scrollbar-thumb {
+        background: var(--sidebar-border);
+        border-radius: 3px;
+    }
+
+        .sidebar::-webkit-scrollbar-thumb:hover {
+            background: var(--sidebar-hover);
+        }
+
+    /* Mobile Responsive */
+    @@media (max-width: 768px) {
+        .sidebar {
+            transform: translateX(-100%);
+            transition: transform 0.3s ease;
+            z-index: 1000;
+        }
+
+            .sidebar.open {
+                transform: translateX(0);
+            }
+
+        .brand-header {
+            padding: 1.5rem 1rem;
+        }
+
+        .brand-title {
+            font-size: 1.25rem;
+        }
+    }
+</style>

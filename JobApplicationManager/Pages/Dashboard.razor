@@ -1,0 +1,191 @@
+﻿@page "/"
+@rendermode InteractiveServer
+@using JobApplicationManager.Data
+@using JobApplicationManager.Models
+@using Microsoft.JSInterop
+@inject ApplicationDbContext Db
+@inject IJSRuntime JS
+
+
+<div class="form-container">
+    <div class="form-wrapper">
+
+<div class="dashboard-container">
+    <div class="dashboard-header">
+        <h1 class="dashboard-title">Job Application Tracker</h1>
+        <p class="dashboard-subtitle">Track and manage your career opportunities</p>
+    </div>
+
+    @if (loading)
+    {
+        <div class="loading-state">
+            <div class="spinner"></div>
+            <p>Loading your dashboard...</p>
+        </div>
+    }
+    else
+    {
+        <!-- Stats Cards -->
+        <div class="stats-grid">
+            <div class="stat-card stat-total">
+                <div class="stat-content">
+                    <div class="stat-label">Total Applications</div>
+                    <div class="stat-value">@total</div>
+                </div>
+            </div>
+
+            <div class="stat-card stat-active">
+                <div class="stat-content">
+                    <div class="stat-label">Active</div>
+                    <div class="stat-value">@open</div>
+                </div>
+            </div>
+
+            <div class="stat-card stat-archived">
+                <div class="stat-content">
+                    <div class="stat-label">Archived</div>
+                    <div class="stat-value">@archived</div>
+                </div>
+            </div>
+
+            @* <div class="stat-card stat-success">
+                <div class="stat-content">
+                    <div class="stat-label">Success Rate</div>
+                    <div class="stat-value">@successRate%</div>
+                </div>
+            </div> *@
+        </div>
+
+        <!-- Charts Section -->
+        <div class="charts-grid">
+            <div class="chart-card">
+                <h3 class="chart-title">Application Status Distribution</h3>
+                        <canvas id="statusChart" height="300"></canvas>
+            </div>
+
+            <div class="chart-card">
+                <h3 class="chart-title">Applications Over Time</h3>
+                        <canvas id="timelineChart" height="300"></canvas>
+            </div>
+        </div>
+
+                
+                
+
+        <!-- Recent Applications -->
+        <div class="recent-section">
+            <h2 class="section-title">Recent Applications</h2>
+            <div class="applications-grid">
+                @foreach (var app in recent)
+                {
+                    <div class="application-card @GetStatusClass(app.Status)">
+                        <div class="app-header">
+                            <h4 class="company-name">@app.CompanyName</h4>
+                            <span class="status-badge">@app.Status.ToString()</span>
+                        </div>
+                        <div class="app-details">
+                            <div class="detail-item">
+                                <span>Applied: @app.AppliedDate.ToShortDateString()</span>
+                            </div>
+                            @if (!string.IsNullOrEmpty(app.AppliedVia))
+                            {
+                                <div class="detail-item">
+                                    <span>Via: @app.AppliedVia</span>
+                                </div>
+                            }
+                            @if (!string.IsNullOrEmpty(app.SalaryBracket))
+                            {
+                                <div class="detail-item">
+                                    <span>@app.SalaryBracket</span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+    </div>
+</div>
+
+@code {
+    bool loading = true;
+    int total = 0;
+    int open = 0;
+    int archived = 0;
+    int successRate = 0;
+    bool chartsRendered = false;
+    List<JobApplication> recent = new();
+    
+    protected override async Task OnInitializedAsync()
+    {
+        loading = true;
+        
+        total = await Db.JobApplications.CountAsync();
+        open = await Db.JobApplications.Where(j => j.Status != ApplicationStatus.Archived).CountAsync();
+        archived = await Db.JobApplications.Where(j => j.Status == ApplicationStatus.Archived).CountAsync();
+        
+        var accepted = await Db.JobApplications.Where(j => j.Status == ApplicationStatus.Accepted || j.Status == ApplicationStatus.OfferReceived).CountAsync();
+        successRate = total > 0 ? (int)Math.Round((double)accepted / total * 100) : 0;
+        
+        recent = await Db.JobApplications
+            .OrderByDescending(j => j.AppliedDate)
+            .Take(3)
+            .Where(a => a.Status != ApplicationStatus.Archived && a.Status != ApplicationStatus.Rejected)
+            .ToListAsync();
+        
+        loading = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!loading && !chartsRendered)
+        {
+            chartsRendered = true;
+            await RenderCharts();
+        }
+    }
+
+    private async Task RenderCharts()
+    {
+        // Get status distribution - fetch data first, then group in memory
+        var allApplications = await Db.JobApplications.ToListAsync();
+
+        var statusCounts = allApplications
+            .GroupBy(j => j.Status)
+            .Select(g => new { Status = g.Key.ToString(), Count = g.Count() })
+            .ToList();
+
+        var statusLabels = statusCounts.Select(s => s.Status).ToArray();
+        var statusData = statusCounts.Select(s => s.Count).ToArray();
+
+        // Get applications over time (last 6 months)
+        var sixMonthsAgo = DateTime.UtcNow.AddMonths(-6);
+        var timelineData = allApplications
+            .Where(j => j.AppliedDate >= sixMonthsAgo)
+            .GroupBy(j => new { j.AppliedDate.Year, j.AppliedDate.Month })
+            .Select(g => new {
+                Date = new DateTime(g.Key.Year, g.Key.Month, 1),
+                Count = g.Count()
+            })
+            .OrderBy(x => x.Date)
+            .ToList();
+
+        var timelineLabels = timelineData.Select(t => t.Date.ToString("MMM yyyy")).ToArray();
+        var timelineCounts = timelineData.Select(t => t.Count).ToArray();
+
+        await JS.InvokeVoidAsync("renderCharts", statusLabels, statusData, timelineLabels, timelineCounts);
+    }
+
+    private string GetStatusClass(ApplicationStatus status)
+    {
+        return $"status-{ToCamelCase(status.ToString())}";
+    }
+
+    private string ToCamelCase(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return text;
+        return char.ToLower(text[0]) + text.Substring(1);
+    }
+}

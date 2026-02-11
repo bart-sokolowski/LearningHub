@@ -1,0 +1,237 @@
+﻿@page "/applications/new"
+@page "/applications/edit/{Id:int}"
+@rendermode InteractiveServer
+@using JobApplicationManager.Data
+@using JobApplicationManager.Models
+@using Microsoft.AspNetCore.Components.Forms
+@inject ApplicationDbContext Db
+@inject NavigationManager Nav
+
+<div class="form-container">
+    <div class="form-wrapper">
+        <!-- Header -->
+        <div class="form-header">
+            <div class="header-content">
+                <h1 class="form-title">@(isEdit ? "Edit Application" : "New Application")</h1>
+                <p class="form-subtitle">
+                    @(isEdit ? "Update the details of your job application" : "Track a new opportunity")
+                </p>
+            </div>
+            <div class="header-decoration"></div>
+        </div>
+
+        <!-- Form -->
+        <EditForm  OnValidSubmit="Save" FormName="ApplicationForm" class="application-form" EditContext="editContext">
+            <DataAnnotationsValidator />
+            
+            @if (showValidationErrors)
+            {
+                <div class="validation-summary">
+                    <div class="validation-icon">!</div>
+                    <div>
+                        <h4 class="validation-title">Please fix the following errors:</h4>
+                        <ValidationSummary />
+                    </div>
+                </div>
+            }
+
+            <!-- Primary Information Section -->
+            <div class="form-section">
+                <h2 class="section-title">
+                    Company Information
+                </h2>
+                
+                <div class="form-grid">
+                    <div class="form-field full-width">
+                        <label class="field-label required">Company Name</label>
+                        <InputText @bind-Value="application.CompanyName" 
+                                   class="field-input" 
+                                   placeholder="e.g., Google, Microsoft, Startup Inc." />
+                        <ValidationMessage For="@(() => application.CompanyName)" class="field-error" />
+                    </div>
+
+                    <div class="form-field">
+                        <label class="field-label">Company Website</label>
+                        <InputText @bind-Value="application.CompanyWebsite"
+                                   class="field-input"
+                                   placeholder="https://company.com" />
+                        <ValidationMessage For="@(() => application.CompanyWebsite)" class="field-error" />
+                    </div>
+
+                    <div class="form-field">
+                        <label class="field-label">Hiring Manager</label>
+                        <InputText @bind-Value="application.HiringManager"
+                                   class="field-input"
+                                   placeholder="Jane Smith" />
+                        <ValidationMessage For="@(() => application.HiringManager)" class="field-error" />
+                    </div>
+                </div>
+            </div>
+
+            <!-- Application Details Section -->
+            <div class="form-section">
+                <h2 class="section-title">
+                    Application Details
+                </h2>
+
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label class="field-label">Applied Via</label>
+                        <InputText @bind-Value="application.AppliedVia"
+                                   class="field-input"
+                                   placeholder="LinkedIn, Indeed, Company Site..." />
+                        <ValidationMessage For="@(() => application.AppliedVia)" class="field-error" />
+                    </div>
+
+                    <div class="form-field">
+                        <label class="field-label">Salary Range</label>
+                        <InputText @bind-Value="@application.SalaryBracket"
+                                   class="field-input"
+                                   placeholder="$80k - $120k" />
+                        <ValidationMessage For="@(() => application.SalaryBracket)" class="field-error" />
+                    </div>
+
+                    <div class="form-field">
+                        <label class="field-label">Applied Date</label>
+                        <InputDate @bind-Value="application.AppliedDate"
+                                   class="field-input" />
+                        <ValidationMessage For="@(() => application.AppliedDate)" class="field-error" />
+                    </div>
+
+                    <div class="form-field">
+                        <label class="field-label">Status</label>
+                        <div class="select-wrapper">
+                            <InputSelect @bind-Value="application.Status" class="field-select">
+                                @foreach (var status in Enum.GetValues(typeof(ApplicationStatus)).Cast<ApplicationStatus>())
+                                {
+                                    <option value="@status">@GetStatusDisplay(status)</option>
+                                }
+                            </InputSelect>
+                            <span class="select-arrow">▼</span>
+                        </div>
+                        <ValidationMessage For="@(() => application.Status)" class="field-error" />
+                    </div>
+
+                    <div class="form-field">
+                        <label class="field-label">Work Mode</label>
+                        <div class="select-wrapper">
+                            <InputSelect @bind-Value="application.WorkMode" class="field-select">
+                                <option value="">Select work mode...</option>
+                                @foreach (var mode in Enum.GetValues(typeof(WorkMode)).Cast<WorkMode>())
+                                {
+                                    <option value="@mode">@GetWorkModeDisplay(mode)</option>
+                                }
+                            </InputSelect>
+                            <span class="select-arrow">▼</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Notes Section -->
+            <div class="form-section">
+                <h2 class="section-title">
+                    Notes
+                </h2>
+
+                <div class="form-field full-width">
+                    <label class="field-label">Company Notes</label>
+                    <InputTextArea @bind-Value="application.Notes"
+                                   class="field-input"
+                                   rows="4"
+                                   placeholder="Any details to keep in mind about this company..." />
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="form-actions">
+                <a href="/applications" class="btn btn-secondary">
+                    Cancel
+                </a>
+                <button class="btn btn-primary" type="submit">
+                    @(isEdit ? "Update Application" : "Create Application")
+                </button>
+            </div>
+        </EditForm>
+
+    </div>
+</div>
+
+
+@code {
+    [Parameter]
+    public int? Id { get; set; }
+
+    JobApplication application = new();
+    bool isEdit => Id.HasValue;
+    bool showValidationErrors = false;
+    private EditContext? editContext;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (isEdit && Id.HasValue)
+        {
+            var dbApp = await Db.JobApplications.FindAsync(Id.Value);
+            if (dbApp != null)
+            {
+                application = dbApp;
+            }
+        }
+        else
+        {
+            application = new JobApplication
+            {
+                AppliedDate = DateTime.Today,
+                Status = ApplicationStatus.Created
+            };
+        }
+
+        editContext = new(application);
+    }
+
+    async Task Save()
+    {
+        showValidationErrors = true;
+
+        if (!isEdit)
+        {
+            application.CreatedAt = DateTime.UtcNow;
+            Db.JobApplications.Add(application);
+        }
+        else
+        {
+            Db.JobApplications.Update(application);
+        }
+
+        await Db.SaveChangesAsync();
+        Nav.NavigateTo("/applications");
+    }
+    
+
+    string GetStatusDisplay(ApplicationStatus status)
+    {
+        return status switch
+        {
+            ApplicationStatus.Created => "Created",
+            ApplicationStatus.ResponseReceived => "Response Received",
+            ApplicationStatus.InterviewScheduled => "Interview Scheduled",
+            ApplicationStatus.OfferReceived => "Offer Received",
+            ApplicationStatus.Accepted => "Accepted",
+            ApplicationStatus.Rejected => "Rejected",
+            ApplicationStatus.Archived => "Archived",
+            _ => status.ToString()
+        };
+    }
+
+    string GetWorkModeDisplay(WorkMode mode)
+    {
+        return mode switch
+        {
+            WorkMode.OnSite => "On-site",
+            WorkMode.Hybrid => "Hybrid",
+            WorkMode.Remote => "Remote",
+            WorkMode.Other => "Other",
+            _ => mode.ToString()
+        };
+    }
+}

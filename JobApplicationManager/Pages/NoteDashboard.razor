@@ -1,0 +1,663 @@
+@page "/notes"
+@rendermode InteractiveServer
+@using JobApplicationManager.Components.Shared
+@using JobApplicationManager.Models.LearningHub
+@using JobApplicationManager.Services
+@using Microsoft.AspNetCore.Components.Forms
+@inject INotesService NotesService
+@inject ICategoryService CategoryService
+@inject ILinkedNotesService LinkedNotesService
+@inject ToastService ToastService
+@inject NavigationManager Navigation
+
+<div class="form-container"> 
+    <div class="form-wrapper">
+<div class="applications-container">
+    <!-- Header Section -->
+    <div class="page-header">
+        <div class="header-content">
+            <h1 class="page-title">My Notes</h1>
+            <p class="page-subtitle">Capture ideas, link them, and explore your learning clusters</p>
+        </div>
+        <button class="btn-new" @onclick="OpenCreateModal">
+            <span class="btn-icon">+</span>
+            New Note
+        </button>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="loading-state">
+            <div class="spinner"></div>
+            <p>Loading your notes...</p>
+        </div>
+    }
+    else
+    {
+        <!-- Search and Filter Bar -->
+        <div class="controls-bar">
+            <div class="search-box">
+                <input type="text"
+                       class="search-input"
+                       placeholder="Search notes..."
+                       @bind="searchQuery"
+                       @bind:event="oninput"
+                       @onkeyup="OnSearchKeyUp" />
+                @if (!string.IsNullOrEmpty(searchQuery))
+                {
+                    <button class="clear-search" @onclick="ClearSearch">&#x2715;</button>
+                }
+            </div>
+
+            <div class="filter-group">
+                <label class="filter-label">Category:</label>
+                <select class="filter-select" @bind="selectedCategoryId" @bind:after="ApplyFilterSort">
+                    <option value="">All Categories</option>
+                    @foreach (var c in categories)
+                    {
+                        <option value="@c.Id">@c.CategoryName</option>
+                    }
+                </select>
+            </div>
+
+            <div class="sort-group">
+                <label class="filter-label">Sort:</label>
+                <select class="filter-select" @bind="sortOption" @bind:after="ApplyFilterSort">
+                    <option value="newest">Newest First</option>
+                    <option value="oldest">Oldest First</option>
+                    <option value="az">A-Z</option>
+                    <option value="za">Z-A</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Results Count -->
+        <div class="results-info">
+            <span class="results-count">
+                Showing @filteredNotes.Count of @notes.Count notes
+            </span>
+            @if (filteredNotes.Count != notes.Count)
+            {
+                <button class="clear-filters" @onclick="ClearFilters">Clear Filters</button>
+            }
+        </div>
+
+        <!-- Notes Grid -->
+        @if (filteredNotes.Any())
+        {
+            <div class="applications-grid">
+                @foreach (var note in filteredNotes)
+                {
+                    <NoteCard Note="note"
+                              LinkCount="GetLinkCount(note.Id)"
+                              OnPreview="OpenPreviewModal"
+                              OnEdit="OpenEditModal"
+                              OnDelete="OpenDeleteModal"
+                              OnOpen="OpenDetails" />
+                }
+            </div>
+        }
+        else
+        {
+            <div class="empty-state">
+                <div class="empty-icon">&mdash;</div>
+                <h3 class="empty-title">No notes found</h3>
+                <p class="empty-text">
+                    @if (!string.IsNullOrEmpty(searchQuery) || selectedCategoryId.HasValue)
+                    {
+                        <text>Try adjusting your search or filters</text>
+                    }
+                    else
+                    {
+                        <text>Start capturing your learning by creating your first note</text>
+                    }
+                </p>
+                @if (string.IsNullOrEmpty(searchQuery) && !selectedCategoryId.HasValue)
+                {
+                    <button class="btn-new" @onclick="OpenCreateModal">
+                        <span class="btn-icon">+</span>
+                        Create Your First Note
+                    </button>
+                }
+            </div>
+        }
+    }
+</div>
+</div>
+</div>
+@* ── Create Modal ── *@
+@if (showCreateModal)
+{
+    <div class="modal-backdrop-custom" @onclick="CloseCreateModal"></div>
+    <div class="modal-custom">
+        <div class="modal-card modal-card-lg">
+            <div class="modal-header-custom">
+                <h4 class="modal-title-custom">Create New Note</h4>
+                <button class="modal-close-btn" @onclick="CloseCreateModal">&times;</button>
+            </div>
+
+            <EditForm Model="newNote" OnValidSubmit="CreateNoteAsync">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <div class="form-grid" style="gap: 1rem;">
+                    <div class="form-field">
+                        <label class="field-label required">Title</label>
+                        <InputText class="field-input" @bind-Value="newNote.Title" />
+                    </div>
+                    <div class="form-field">
+                        <label class="field-label required">Category</label>
+                        <div class="checkbox-group" style="margin-bottom: 0.5rem;">
+                            <label class="checkbox-label">
+                                <InputCheckbox @bind-Value="createNewCategory" />
+                                <span>Create new category</span>
+                            </label>
+                        </div>
+                        @if (createNewCategory)
+                        {
+                            <InputText class="field-input" @bind-Value="newCategoryName" placeholder="New category name" />
+                        }
+                        else
+                        {
+                            <InputSelect class="field-select" @bind-Value="newNoteCategoryId">
+                                <option value="">Select category</option>
+                                @foreach (var c in categories)
+                                {
+                                    <option value="@c.Id">@c.CategoryName</option>
+                                }
+                            </InputSelect>
+                        }
+                    </div>
+                    <div class="form-field full-width">
+                        <label class="field-label required">Description</label>
+                        <InputTextArea class="field-input" rows="4" @bind-Value="newNote.Description" />
+                    </div>
+                    <div class="form-field full-width">
+                        <label class="field-label">Link to existing notes</label>
+                        <select class="field-select" multiple size="4" @onchange="OnCreateLinksChanged">
+                            @foreach (var n in allNotesForLinking)
+                            {
+                                <option value="@n.Id" selected="@createLinkedNoteIds.Contains(n.Id)">
+                                    @n.Title (@(n.Category?.CategoryName ?? "\u2014"))
+                                </option>
+                            }
+                        </select>
+                        @if (!allNotesForLinking.Any())
+                        {
+                            <span class="field-hint">No existing notes to link to yet.</span>
+                        }
+                        else
+                        {
+                            <span class="field-hint">Hold Ctrl / Cmd to select multiple notes.</span>
+                        }
+                    </div>
+                    <div class="form-field full-width">
+                        <div class="form-actions">
+                            <button class="btn btn-secondary" type="button" @onclick="CloseCreateModal">Cancel</button>
+                            <button class="btn btn-primary" type="submit">Save Note</button>
+                        </div>
+                    </div>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@* ── Preview Modal ── *@
+@if (showPreviewModal && previewNote != null)
+{
+    <div class="modal-backdrop-custom" @onclick="ClosePreviewModal"></div>
+    <div class="modal-custom">
+        <div class="modal-card">
+            <div class="modal-header-custom">
+                <h4 class="modal-title-custom">@previewNote.Title</h4>
+                <button class="modal-close-btn" @onclick="ClosePreviewModal">&times;</button>
+            </div>
+
+            <div class="preview-body">
+                <div class="preview-meta">
+                    @if (previewNote.Category != null)
+                    {
+                        <span class="status-badge" style="background: var(--primary-light); color: var(--primary-dark);">
+                            @previewNote.Category.CategoryName
+                        </span>
+                    }
+                    <span class="preview-date">@previewNote.CreatedDateTime.ToLocalTime().ToString("f")</span>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(previewNote.Description))
+                {
+                    <div class="preview-section">
+                        <h6 class="preview-section-title">Description</h6>
+                        <div class="preview-notes">@previewNote.Description</div>
+                    </div>
+                }
+
+                <div class="preview-section">
+                    <h6 class="preview-section-title">Linked Notes</h6>
+                    @if (!previewLinked.Any())
+                    {
+                        <p class="info-text">No linked notes.</p>
+                    }
+                    else
+                    {
+                        <div class="linked-chips">
+                            @foreach (var link in previewLinked)
+                            {
+                                <a class="linked-chip" href="@($"/notes/{link.Id}")">
+                                    @link.Title
+                                    <span class="linked-chip-cat">@(link.Category?.CategoryName ?? "")</span>
+                                </a>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <div class="preview-footer">
+                    <button class="btn btn-secondary" @onclick="() => OpenEditModal(previewNote)">Edit</button>
+                    <button class="btn btn-primary" @onclick="() => OpenDetails(previewNote)">Open</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@* ── Edit Modal ── *@
+@if (showEditModal && editNote != null)
+{
+    <div class="modal-backdrop-custom" @onclick="CloseEditModal"></div>
+    <div class="modal-custom">
+        <div class="modal-card modal-card-lg">
+            <div class="modal-header-custom">
+                <h4 class="modal-title-custom">Edit Note</h4>
+                <button class="modal-close-btn" @onclick="CloseEditModal">&times;</button>
+            </div>
+            <EditForm Model="editNote" OnValidSubmit="SaveEditAsync">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <div class="form-grid" style="gap: 1rem;">
+                    <div class="form-field">
+                        <label class="field-label required">Title</label>
+                        <InputText class="field-input" @bind-Value="editNote.Title" />
+                    </div>
+                    <div class="form-field">
+                        <label class="field-label required">Category</label>
+                        <InputSelect class="field-select" @bind-Value="EditCategoryId">
+                            @foreach (var c in categories)
+                            {
+                                <option value="@c.Id">@c.CategoryName</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    <div class="form-field full-width">
+                        <label class="field-label required">Description</label>
+                        <InputTextArea class="field-input" rows="4" @bind-Value="editNote.Description" />
+                    </div>
+                    <div class="form-field full-width">
+                        <label class="field-label">Linked Notes</label>
+                        <select class="field-select" multiple size="5" @onchange="OnEditLinksChanged">
+                            @foreach (var n in linkableNotes)
+                            {
+                                <option value="@n.Id" selected="@selectedLinkedNoteIds.Contains(n.Id)">
+                                    @n.Title (@(n.Category?.CategoryName ?? "\u2014"))
+                                </option>
+                            }
+                        </select>
+                        <span class="field-hint">Hold Ctrl / Cmd to select multiple notes.</span>
+                    </div>
+                    <div class="form-field full-width">
+                        <div class="form-actions">
+                            <button class="btn btn-secondary" type="button" @onclick="CloseEditModal">Cancel</button>
+                            <button class="btn btn-primary" type="submit">Save Changes</button>
+                        </div>
+                    </div>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@* ── Delete Modal ── *@
+@if (showDeleteModal && deleteNote != null)
+{
+    <div class="modal-backdrop-custom" @onclick="CloseDeleteModal"></div>
+    <div class="modal-custom">
+        <div class="modal-card">
+            <div class="modal-header-custom">
+                <h4 class="modal-title-custom">Delete Note</h4>
+                <button class="modal-close-btn" @onclick="CloseDeleteModal">&times;</button>
+            </div>
+            <p style="color: var(--gray-700); line-height: 1.6;">
+                Are you sure you want to delete <strong>@deleteNote.Title</strong>?
+                This will also remove all its links. This cannot be undone.
+            </p>
+            <div class="form-actions">
+                <button class="btn btn-secondary" @onclick="CloseDeleteModal">Cancel</button>
+                <button class="action-btn danger" style="border: 2px solid var(--danger);" @onclick="ConfirmDeleteAsync">Delete</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Note> notes = new();
+    private List<Note> filteredNotes = new();
+    private List<Category> categories = new();
+    private Dictionary<Guid, int> linkCounts = new();
+    private bool isLoading = true;
+
+    private string searchQuery = "";
+    private Guid? selectedCategoryId;
+    private string sortOption = "newest";
+
+    // Create modal state
+    private bool showCreateModal;
+    private Note newNote = new();
+    private bool createNewCategory;
+    private string? newCategoryName;
+    private Guid? newNoteCategoryId;
+    private List<Note> allNotesForLinking = new();
+    private List<Guid> createLinkedNoteIds = new();
+
+    // Preview modal state
+    private bool showPreviewModal;
+    private Note? previewNote;
+    private List<Note> previewLinked = new();
+
+    // Edit modal state
+    private bool showEditModal;
+    private Note? editNote;
+    private List<Note> linkableNotes = new();
+    private List<Guid> selectedLinkedNoteIds = new();
+    private Guid editCategoryId;
+
+    // Delete modal state
+    private bool showDeleteModal;
+    private Note? deleteNote;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDataAsync();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        isLoading = true;
+        categories = (await CategoryService.GetAllAsync()).ToList();
+        notes = (await NotesService.GetAllAsync()).ToList();
+        await LoadLinkCountsAsync();
+        ApplyFilterSort();
+        isLoading = false;
+    }
+
+    private async Task LoadLinkCountsAsync()
+    {
+        linkCounts.Clear();
+        foreach (var note in notes)
+        {
+            var links = await LinkedNotesService.GetByNoteAsync(note.Id);
+            linkCounts[note.Id] = links.Count();
+        }
+    }
+
+    private int GetLinkCount(Guid noteId)
+    {
+        return linkCounts.TryGetValue(noteId, out var count) ? count : 0;
+    }
+
+    private void OnSearchKeyUp()
+    {
+        ApplyFilterSort();
+    }
+
+    private void ApplyFilterSort()
+    {
+        IEnumerable<Note> q = notes;
+        if (!string.IsNullOrWhiteSpace(searchQuery))
+        {
+            q = q.Where(n => n.Title.Contains(searchQuery, StringComparison.OrdinalIgnoreCase)
+                             || n.Description.Contains(searchQuery, StringComparison.OrdinalIgnoreCase));
+        }
+        if (selectedCategoryId.HasValue)
+        {
+            q = q.Where(n => n.CategoryId == selectedCategoryId.Value);
+        }
+        q = sortOption switch
+        {
+            "oldest" => q.OrderBy(n => n.CreatedDateTime),
+            "az" => q.OrderBy(n => n.Title),
+            "za" => q.OrderByDescending(n => n.Title),
+            _ => q.OrderByDescending(n => n.CreatedDateTime)
+        };
+        filteredNotes = q.ToList();
+    }
+
+    private void ClearSearch()
+    {
+        searchQuery = "";
+        ApplyFilterSort();
+    }
+
+    private void ClearFilters()
+    {
+        searchQuery = "";
+        selectedCategoryId = null;
+        sortOption = "newest";
+        ApplyFilterSort();
+    }
+
+    // ── Create ──
+
+    private void OpenCreateModal()
+    {
+        showCreateModal = true;
+        newNote = new Note();
+        createNewCategory = false;
+        newCategoryName = null;
+        newNoteCategoryId = null;
+        createLinkedNoteIds = new();
+        allNotesForLinking = notes.OrderBy(n => n.Title).ToList();
+    }
+
+    private void CloseCreateModal() => showCreateModal = false;
+
+    private void OnCreateLinksChanged(ChangeEventArgs e)
+    {
+        if (e.Value is string[] values)
+        {
+            createLinkedNoteIds = values
+                .Where(v => Guid.TryParse(v, out _))
+                .Select(Guid.Parse)
+                .ToList();
+        }
+        else
+        {
+            createLinkedNoteIds = new();
+        }
+    }
+
+    private async Task CreateNoteAsync()
+    {
+        if (createNewCategory)
+        {
+            if (string.IsNullOrWhiteSpace(newCategoryName))
+            {
+                ToastService.ShowError("Please enter a category name.");
+                return;
+            }
+
+            var category = await CategoryService.CreateAsync(new Category
+            {
+                Id = Guid.NewGuid(),
+                CategoryName = newCategoryName.Trim(),
+                CreatedDateTime = DateTime.UtcNow
+            });
+            newNote.CategoryId = category.Id;
+            categories.Add(category);
+        }
+        else
+        {
+            if (!newNoteCategoryId.HasValue || newNoteCategoryId.Value == Guid.Empty)
+            {
+                ToastService.ShowError("Please select a category.");
+                return;
+            }
+            newNote.CategoryId = newNoteCategoryId.Value;
+        }
+
+        newNote.Id = Guid.NewGuid();
+        newNote.CreatedDateTime = DateTime.UtcNow;
+        await NotesService.CreateAsync(newNote);
+
+        foreach (var targetId in createLinkedNoteIds)
+        {
+            await LinkedNotesService.CreateAsync(new LinkedNote
+            {
+                Id = Guid.NewGuid(),
+                SourceNoteId = newNote.Id,
+                TargetNoteId = targetId,
+                CreatedDateTime = DateTime.UtcNow
+            });
+        }
+
+        ToastService.ShowSuccess("Note created.");
+        await LoadDataAsync();
+        CloseCreateModal();
+    }
+
+    // ── Preview ──
+
+    private async Task OpenPreviewModal(Note note)
+    {
+        previewNote = await NotesService.GetAsync(note.Id);
+        previewLinked = (await NotesService.GetConnectedNotesAsync(note.Id)).ToList();
+        showPreviewModal = true;
+    }
+
+    private void ClosePreviewModal()
+    {
+        showPreviewModal = false;
+    }
+
+    // ── Edit ──
+
+    private async Task OpenEditModal(Note note)
+    {
+        editNote = await NotesService.GetAsync(note.Id);
+        if (editNote == null) return;
+
+        editCategoryId = editNote.CategoryId;
+        linkableNotes = (await NotesService.GetAllExceptAsync(editNote.Id)).ToList();
+        var existingLinks = await LinkedNotesService.GetByNoteAsync(editNote.Id);
+        selectedLinkedNoteIds = existingLinks
+            .Select(l => l.SourceNoteId == editNote.Id ? l.TargetNoteId : l.SourceNoteId)
+            .Distinct()
+            .ToList();
+
+        showPreviewModal = false;
+        showEditModal = true;
+    }
+
+    private void CloseEditModal()
+    {
+        showEditModal = false;
+    }
+
+    private void OnEditLinksChanged(ChangeEventArgs e)
+    {
+        if (e.Value is string[] values)
+        {
+            selectedLinkedNoteIds = values
+                .Where(v => Guid.TryParse(v, out _))
+                .Select(Guid.Parse)
+                .ToList();
+        }
+        else
+        {
+            selectedLinkedNoteIds = new();
+        }
+    }
+
+    private async Task SaveEditAsync()
+    {
+        if (editNote == null) return;
+
+        await NotesService.UpdateAsync(editNote);
+        await SyncLinkedNotesAsync(editNote);
+        ToastService.ShowSuccess("Note updated.");
+        await LoadDataAsync();
+        CloseEditModal();
+    }
+
+    private async Task SyncLinkedNotesAsync(Note note)
+    {
+        var existingLinks = (await LinkedNotesService.GetByNoteAsync(note.Id)).ToList();
+        var desired = selectedLinkedNoteIds.Distinct().ToList();
+
+        foreach (var link in existingLinks)
+        {
+            var otherId = link.SourceNoteId == note.Id ? link.TargetNoteId : link.SourceNoteId;
+            if (!desired.Contains(otherId))
+            {
+                await LinkedNotesService.DeleteAsync(link.Id);
+            }
+        }
+
+        var existingOtherIds = existingLinks.Select(l => l.SourceNoteId == note.Id ? l.TargetNoteId : l.SourceNoteId)
+            .Distinct()
+            .ToHashSet();
+
+        foreach (var id in desired)
+        {
+            if (existingOtherIds.Contains(id)) continue;
+            await LinkedNotesService.CreateAsync(new LinkedNote
+            {
+                Id = Guid.NewGuid(),
+                SourceNoteId = note.Id,
+                TargetNoteId = id,
+                CreatedDateTime = DateTime.UtcNow
+            });
+        }
+    }
+
+    private Guid EditCategoryId
+    {
+        get => editCategoryId;
+        set
+        {
+            if (editNote == null) return;
+            if (editCategoryId == value) return;
+            editCategoryId = value;
+            editNote.CategoryId = value;
+        }
+    }
+
+    // ── Delete ──
+
+    private void OpenDeleteModal(Note note)
+    {
+        deleteNote = note;
+        showDeleteModal = true;
+    }
+
+    private void CloseDeleteModal()
+    {
+        showDeleteModal = false;
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (deleteNote == null) return;
+        await NotesService.DeleteAsync(deleteNote.Id);
+        ToastService.ShowSuccess("Note deleted.");
+        await LoadDataAsync();
+        CloseDeleteModal();
+    }
+
+    // ── Navigation ──
+
+    private void OpenDetails(Note note)
+    {
+        Navigation.NavigateTo($"/notes/{note.Id}");
+    }
+}
