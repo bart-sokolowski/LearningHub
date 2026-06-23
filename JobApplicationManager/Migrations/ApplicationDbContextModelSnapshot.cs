@@ -156,6 +156,41 @@ namespace JobApplicationManager.Migrations
                     b.ToTable("Notes");
                 });
 
+            modelBuilder.Entity("JobApplicationManager.Models.ScheduledEvent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EventName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("JobApplicationId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("MeetingUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ScheduledFor")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobApplicationId");
+
+                    b.ToTable("ScheduledEvents");
+                });
+
             modelBuilder.Entity("JobApplicationManager.Models.ApplicationUpdate", b =>
                 {
                     b.HasOne("JobApplicationManager.Models.JobApplication", "JobApplication")
@@ -197,8 +232,21 @@ namespace JobApplicationManager.Migrations
                     b.Navigation("Category");
                 });
 
+            modelBuilder.Entity("JobApplicationManager.Models.ScheduledEvent", b =>
+                {
+                    b.HasOne("JobApplicationManager.Models.JobApplication", "JobApplication")
+                        .WithMany("ScheduledEvents")
+                        .HasForeignKey("JobApplicationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("JobApplication");
+                });
+
             modelBuilder.Entity("JobApplicationManager.Models.JobApplication", b =>
                 {
+                    b.Navigation("ScheduledEvents");
+
                     b.Navigation("Updates");
                 });
 

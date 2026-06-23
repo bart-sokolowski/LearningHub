@@ -3,6 +3,7 @@
 @using JobApplicationManager.Data
 @using JobApplicationManager.Models
 @using Microsoft.JSInterop
+@using Microsoft.EntityFrameworkCore
 @inject ApplicationDbContext Db
 @inject IJSRuntime JS
 
@@ -54,6 +55,57 @@
                     <div class="stat-value">@successRate%</div>
                 </div>
             </div> *@
+        </div>
+
+        <!-- Upcoming Events -->
+        <div class="events-section" style="margin-top:2rem;">
+            <div class="events-header">
+                <h2 class="card-title" style="margin:0;">Upcoming Events</h2>
+            </div>
+            <div class="timeline">
+                @if (upcomingEvents.Any())
+                {
+                    @foreach (var ev in upcomingEvents)
+                    {
+                        <div class="timeline-item event-upcoming">
+                            <div class="timeline-marker"></div>
+                            <div class="timeline-content">
+                                <div class="timeline-header">
+                                    <div class="timeline-header-left">
+                                        <span class="timeline-date">@ev.ScheduledFor.ToString("MMM dd, yyyy")</span>
+                                        <span class="timeline-time">@ev.ScheduledFor.ToString("h:mm tt")</span>
+                                    </div>
+                                    <a href="/applications/@ev.JobApplicationId" style="font-size:0.8rem; color:var(--primary); text-decoration:none; white-space:nowrap;">View →</a>
+                                </div>
+                                <div class="event-name">@ev.EventName</div>
+                                <div style="font-size:0.875rem; color:var(--gray-500); margin-top:0.2rem;">@ev.JobApplication!.CompanyName</div>
+                                @if (!string.IsNullOrEmpty(ev.MeetingUrl))
+                                {
+                                    <div class="event-detail">
+                                        <span class="event-badge badge-url">URL</span>
+                                        <a href="@ev.MeetingUrl" target="_blank" class="event-link">@ev.MeetingUrl</a>
+                                    </div>
+                                }
+                                @if (!string.IsNullOrEmpty(ev.Address))
+                                {
+                                    <div class="event-detail">
+                                        <span class="event-badge badge-address">Address</span>
+                                        <span style="font-size:0.875rem; color:var(--gray-700);">@ev.Address</span>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <div class="empty-state" style="padding:1.5rem 0;">
+                        <div class="empty-icon">&#8212;</div>
+                        <p class="empty-text">No upcoming events</p>
+                        <p class="empty-subtext">Schedule interviews and calls from any application page</p>
+                    </div>
+                }
+            </div>
         </div>
 
         <!-- Charts Section -->
@@ -117,6 +169,7 @@
     int successRate = 0;
     bool chartsRendered = false;
     List<JobApplication> recent = new();
+    List<ScheduledEvent> upcomingEvents = new();
     
     protected override async Task OnInitializedAsync()
     {
@@ -134,7 +187,14 @@
             .Take(3)
             .Where(a => a.Status != ApplicationStatus.Archived && a.Status != ApplicationStatus.Rejected)
             .ToListAsync();
-        
+
+        var now = DateTime.Now;
+        upcomingEvents = await Db.ScheduledEvents
+            .Include(e => e.JobApplication)
+            .Where(e => e.ScheduledFor > now)
+            .OrderBy(e => e.ScheduledFor)
+            .ToListAsync();
+
         loading = false;
     }
 

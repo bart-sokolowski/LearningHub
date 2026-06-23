@@ -145,65 +145,169 @@
                         </div>
                     </div>
 
-                    <!-- Right Column: Updates Timeline -->
+                    <!-- Right Column: Scheduled Events -->
                     <div class="timeline-card">
-                        <h2 class="card-title">Activity Timeline</h2>
-
-                        <!-- Add Update Form -->
-                        <div class="add-update-section">
-                            <EditForm Model="newUpdate" OnValidSubmit="AddUpdate" FormName="UpdateForm">
-                                <div class="form-group">
-                                    <label class="form-label">Add a new update</label>
-                                    <InputTextArea class="update-textarea"
-                                                   @bind-Value="newUpdate.Note"
-                                                   placeholder="Record interview notes, follow-up details, or any updates..."
-                                                   rows="4" />
-                                </div>
-                                <button class="submit-btn" type="submit">
-                                    Add Update
-                                </button>
-                            </EditForm>
+                        <div class="events-header">
+                            <h2 class="card-title" style="margin:0;">Scheduled Events</h2>
+                            <button class="submit-btn" @onclick="OpenEventModal">+ Add Event</button>
                         </div>
 
-                        <!-- Timeline -->
-                        <div class="timeline" id="timeline-container">
-                            @if (updates.Any())
+                        <div class="timeline">
+                            @if (scheduledEvents.Any())
                             {
-                                @foreach (var update in updates)
+                                @foreach (var ev in scheduledEvents)
                                 {
-                                    <div class="timeline-item" data-id="@update.Id">
-                                        <div class="timeline-drag-handle" title="Drag to reorder">&#x2630;</div>
+                                    var isUpcoming = ev.ScheduledFor > DateTime.Now;
+                                    <div class="timeline-item @(isUpcoming ? "event-upcoming" : "event-past")">
                                         <div class="timeline-marker"></div>
                                         <div class="timeline-content">
                                             <div class="timeline-header">
                                                 <div class="timeline-header-left">
-                                                    <span class="timeline-date">
-                                                        @GetRelativeTime(update.CreatedAt)
-                                                    </span>
-                                                    <span class="timeline-time">
-                                                        @update.CreatedAt.ToLocalTime().ToString("h:mm tt")
-                                                    </span>
+                                                    <span class="timeline-date">@ev.ScheduledFor.ToString("MMM dd, yyyy")</span>
+                                                    <span class="timeline-time">@ev.ScheduledFor.ToString("h:mm tt")</span>
                                                 </div>
-                                                <button class="delete-btn" @onclick="() => DeleteUpdate(update.Id)" title="Delete update">
-                                                    &times;
-                                                </button>
+                                                <button class="delete-btn" @onclick="() => DeleteEvent(ev.Id)" title="Delete event">&times;</button>
                                             </div>
-                                            <div class="timeline-text">@update.Note</div>
+                                            <div class="event-name">@ev.EventName</div>
+                                            @if (!string.IsNullOrEmpty(ev.MeetingUrl))
+                                            {
+                                                <div class="event-detail">
+                                                    <span class="event-badge badge-url">URL</span>
+                                                    <a href="@ev.MeetingUrl" target="_blank" class="event-link">@ev.MeetingUrl</a>
+                                                </div>
+                                            }
+                                            @if (!string.IsNullOrEmpty(ev.Address))
+                                            {
+                                                <div class="event-detail">
+                                                    <span class="event-badge badge-address">Address</span>
+                                                    <span style="font-size:0.875rem; color:var(--gray-700);">@ev.Address</span>
+                                                </div>
+                                            }
                                         </div>
                                     </div>
                                 }
                             }
                             else
                             {
-                                <div class="empty-state">
-                                    <div class="empty-icon">&mdash;</div>
-                                    <p class="empty-text">No updates yet</p>
-                                    <p class="empty-subtext">Add your first update to start tracking progress</p>
+                                <div class="empty-state" style="padding:2rem 0;">
+                                    <div class="empty-icon">&#8212;</div>
+                                    <p class="empty-text">No events scheduled</p>
+                                    <p class="empty-subtext">Add an interview, call, or follow-up to track upcoming commitments</p>
                                 </div>
                             }
                         </div>
                     </div>
                 </div>
+
+                <!-- Activity Timeline Section -->
+                <div class="events-section">
+                    <h2 class="card-title" style="margin-bottom:1.5rem; padding-bottom:1rem; border-bottom:1px solid var(--gray-100);">Notes</h2>
+
+                    <!-- Add Update Form -->
+                    <div class="add-update-section">
+                        <EditForm Model="newUpdate" OnValidSubmit="AddUpdate" FormName="UpdateForm">
+                            <div class="form-group">
+                                <label class="form-label">Add a new update</label>
+                                <InputTextArea class="update-textarea"
+                                               @bind-Value="newUpdate.Note"
+                                               placeholder="Record interview notes, follow-up details, or any updates..."
+                                               rows="4" />
+                            </div>
+                            <button class="submit-btn" type="submit">
+                                Add Update
+                            </button>
+                        </EditForm>
+                    </div>
+
+                    <!-- Timeline -->
+                    <div class="timeline" id="timeline-container">
+                        @if (updates.Any())
+                        {
+                            @foreach (var update in updates)
+                            {
+                                <div class="timeline-item" data-id="@update.Id">
+                                    <div class="timeline-drag-handle" title="Drag to reorder">&#x2630;</div>
+                                    <div class="timeline-marker"></div>
+                                    <div class="timeline-content">
+                                        <div class="timeline-header">
+                                            <div class="timeline-header-left">
+                                                <span class="timeline-date">
+                                                    @GetRelativeTime(update.CreatedAt)
+                                                </span>
+                                                <span class="timeline-time">
+                                                    @update.CreatedAt.ToLocalTime().ToString("h:mm tt")
+                                                </span>
+                                            </div>
+                                            <button class="delete-btn" @onclick="() => DeleteUpdate(update.Id)" title="Delete update">
+                                                &times;
+                                            </button>
+                                        </div>
+                                        <div class="timeline-text">@update.Note</div>
+                                    </div>
+                                </div>
+                            }
+                        }
+                        else
+                        {
+                            <div class="empty-state">
+                                <div class="empty-icon">&mdash;</div>
+                                <p class="empty-text">No updates yet</p>
+                                <p class="empty-subtext">Add your first update to start tracking progress</p>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <!-- Add Event Modal -->
+                @if (showEventModal)
+                {
+                    <div class="modal-backdrop-custom" @onclick="CloseEventModal"></div>
+                    <div class="modal-custom">
+                        <div class="modal-card" @onclick:stopPropagation="true">
+                            <div class="modal-header-custom">
+                                <h3 class="modal-title-custom">Schedule an Event</h3>
+                                <button class="modal-close-btn" @onclick="CloseEventModal">&times;</button>
+                            </div>
+                            <EditForm Model="newEvent" OnValidSubmit="AddEvent" FormName="EventForm" style="padding:1.5rem;">
+                                <DataAnnotationsValidator />
+
+                                <div class="form-field" style="margin-bottom:1.25rem;">
+                                    <label class="field-label required">Event Name</label>
+                                    <InputText class="field-input" @bind-Value="newEvent.EventName"
+                                               placeholder="e.g. Technical Interview, Phone Screen" />
+                                    <ValidationMessage For="() => newEvent.EventName" />
+                                </div>
+
+                                <div class="form-field" style="margin-bottom:1.25rem;">
+                                    <label class="field-label required">Date &amp; Time</label>
+                                    <InputDate Type="InputDateType.DateTimeLocal" class="field-input"
+                                               @bind-Value="newEvent.ScheduledFor" />
+                                </div>
+
+                                <div class="form-field" style="margin-bottom:1.25rem;">
+                                    <label class="field-label">
+                                        Meeting URL <span class="optional-hint">(optional — for online events)</span>
+                                    </label>
+                                    <InputText class="field-input" @bind-Value="newEvent.MeetingUrl"
+                                               placeholder="https://zoom.us/j/..." />
+                                </div>
+
+                                <div class="form-field" style="margin-bottom:1.75rem;">
+                                    <label class="field-label">
+                                        Address <span class="optional-hint">(optional — for on-site events)</span>
+                                    </label>
+                                    <InputText class="field-input" @bind-Value="newEvent.Address"
+                                               placeholder="123 Main St, City, State" />
+                                </div>
+
+                                <div style="display:flex; gap:0.75rem; justify-content:flex-end;">
+                                    <button type="button" class="action-btn" @onclick="CloseEventModal">Cancel</button>
+                                    <button type="submit" class="submit-btn">Save Event</button>
+                                </div>
+                            </EditForm>
+                        </div>
+                    </div>
+                }
             }
         </div>
     </div>
@@ -217,6 +321,10 @@
     List<ApplicationUpdate> updates = new();
     bool confirmingDelete = false;
     private DotNetObjectReference<ApplicationDetails>? dotNetRef;
+
+    List<ScheduledEvent> scheduledEvents = new();
+    bool showEventModal = false;
+    ScheduledEvent newEvent = new();
 
     [SupplyParameterFromForm]
     ApplicationUpdate newUpdate { get; set; }
@@ -232,6 +340,7 @@
         if (application != null)
         {
             await LoadUpdates();
+            await LoadEvents();
         }
     }
 
@@ -316,6 +425,48 @@
             Db.ApplicationUpdates.Remove(updateToDelete);
             await Db.SaveChangesAsync();
             await LoadUpdates();
+        }
+    }
+
+    async Task LoadEvents()
+    {
+        scheduledEvents = await Db.ScheduledEvents
+            .Where(e => e.JobApplicationId == Id)
+            .OrderBy(e => e.ScheduledFor)
+            .ToListAsync();
+    }
+
+    void OpenEventModal()
+    {
+        newEvent = new ScheduledEvent { ScheduledFor = DateTime.Now };
+        showEventModal = true;
+    }
+
+    void CloseEventModal()
+    {
+        showEventModal = false;
+        newEvent = new ScheduledEvent();
+    }
+
+    async Task AddEvent()
+    {
+        if (application == null) return;
+        newEvent.JobApplicationId = application.Id;
+        newEvent.CreatedAt = DateTime.UtcNow;
+        Db.ScheduledEvents.Add(newEvent);
+        await Db.SaveChangesAsync();
+        await LoadEvents();
+        CloseEventModal();
+    }
+
+    async Task DeleteEvent(int eventId)
+    {
+        var ev = await Db.ScheduledEvents.FindAsync(eventId);
+        if (ev != null)
+        {
+            Db.ScheduledEvents.Remove(ev);
+            await Db.SaveChangesAsync();
+            await LoadEvents();
         }
     }
 

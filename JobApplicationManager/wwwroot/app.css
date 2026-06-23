@@ -1729,6 +1729,57 @@ h1:focus {
 }
 
 
+/* Header Actions (button group) */
+.header-actions {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+}
+
+/* Download Button — matches btn-new */
+.btn-download {
+    background: var(--primary);
+    color: white !important;
+    border: none;
+    border-radius: 6px;
+    padding: 0.875rem 1.75rem;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.2);
+    text-decoration: none;
+}
+
+    .btn-download:hover {
+        background: var(--primary-dark);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 8px -2px rgba(59, 111, 194, 0.2);
+        color: white !important;
+    }
+
+    .btn-download:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+        transform: none;
+        box-shadow: none;
+    }
+
+/* Small spinner for inline button loading */
+.spinner-sm {
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(255, 255, 255, 0.4);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    display: inline-block;
+}
+
+
 /* ========================================
    RESPONSIVE STYLES
    ======================================== */
@@ -1765,7 +1816,13 @@ h1:focus {
         align-items: stretch;
     }
 
-    .btn-new {
+    .header-actions {
+        flex-direction: column;
+        width: 100%;
+    }
+
+    .btn-new,
+    .btn-download {
         width: 100%;
         justify-content: center;
     }
@@ -1853,4 +1910,97 @@ h1:focus {
     .timeline-card {
         padding: 1.5rem;
     }
+}
+
+/* ========================================
+   EVENT SCHEDULER SECTION
+   ======================================== */
+
+.events-section {
+    background: white;
+    border-radius: 8px;
+    padding: 2rem;
+    margin-top: 2rem;
+    box-shadow: var(--shadow-md);
+    border: 1px solid var(--gray-200);
+}
+
+.events-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--gray-100);
+}
+
+.event-past {
+    opacity: 0.6;
+}
+
+.event-past .timeline-marker {
+    background: var(--gray-400);
+    box-shadow: 0 0 0 2px var(--gray-200);
+}
+
+.event-upcoming .timeline-marker {
+    background: #10b981;
+    box-shadow: 0 0 0 2px #d1fae5;
+}
+
+.event-name {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--gray-900);
+    margin-bottom: 0.25rem;
+}
+
+.event-detail {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.375rem;
+    flex-wrap: wrap;
+}
+
+.event-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.15rem 0.6rem;
+    border-radius: 9999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+}
+
+.badge-url {
+    background: var(--primary-light);
+    color: var(--primary-dark);
+}
+
+.badge-address {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.event-link {
+    color: var(--primary);
+    text-decoration: none;
+    font-size: 0.875rem;
+    transition: color 0.2s ease;
+    word-break: break-all;
+}
+
+.event-link:hover {
+    color: var(--primary-dark);
+    text-decoration: underline;
+}
+
+.optional-hint {
+    font-size: 0.75rem;
+    color: var(--gray-400);
+    font-weight: 400;
+    margin-left: 0.25rem;
 }

@@ -47,5 +47,6 @@ namespace JobApplicationManager.Models
         public string? Notes { get; set; }
 
         public ICollection<ApplicationUpdate>? Updates { get; set; }
+        public ICollection<ScheduledEvent>? ScheduledEvents { get; set; }
     }
 }

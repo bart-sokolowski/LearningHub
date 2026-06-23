@@ -24,6 +24,8 @@ namespace JobApplicationManager
 
         public void ConfigureServices(IServiceCollection services)
         {
+            QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+
             services.AddRazorComponents()
                 .AddInteractiveServerComponents();
 
@@ -36,6 +38,7 @@ namespace JobApplicationManager
             services.AddScoped<ICategoryService, CategoryService>();
             services.AddScoped<ILinkedNotesService, LinkedNotesService>();
             services.AddScoped<ToastService>();
+            services.AddScoped<INotesPdfService, NotesPdfService>();
         }
 
         public void Configure(WebApplication app)

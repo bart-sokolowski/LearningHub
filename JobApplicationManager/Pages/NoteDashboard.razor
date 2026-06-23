@@ -4,11 +4,14 @@
 @using JobApplicationManager.Models.LearningHub
 @using JobApplicationManager.Services
 @using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.JSInterop
 @inject INotesService NotesService
 @inject ICategoryService CategoryService
 @inject ILinkedNotesService LinkedNotesService
 @inject ToastService ToastService
 @inject NavigationManager Navigation
+@inject INotesPdfService PdfService
+@inject IJSRuntime JS
 
 <div class="form-container"> 
     <div class="form-wrapper">
@@ -19,10 +22,24 @@
             <h1 class="page-title">My Notes</h1>
             <p class="page-subtitle">Capture ideas, link them, and explore your learning clusters</p>
         </div>
-        <button class="btn-new" @onclick="OpenCreateModal">
-            <span class="btn-icon">+</span>
-            New Note
-        </button>
+        <div class="header-actions">
+            <button class="btn-download" @onclick="DownloadPdfAsync" disabled="@isGeneratingPdf">
+                @if (isGeneratingPdf)
+                {
+                    <span class="spinner-sm"></span>
+                    <span>Generating...</span>
+                }
+                else
+                {
+                    <span class="btn-icon">&darr;</span>
+                    <span>Download Summary</span>
+                }
+            </button>
+            <button class="btn-new" @onclick="OpenCreateModal">
+                <span class="btn-icon">+</span>
+                New Note
+            </button>
+        </div>
     </div>
 
     @if (isLoading)
@@ -345,6 +362,7 @@
     private List<Category> categories = new();
     private Dictionary<Guid, int> linkCounts = new();
     private bool isLoading = true;
+    private bool isGeneratingPdf;
 
     private string searchQuery = "";
     private Guid? selectedCategoryId;
@@ -652,6 +670,32 @@
         ToastService.ShowSuccess("Note deleted.");
         await LoadDataAsync();
         CloseDeleteModal();
+    }
+
+    // ── PDF Download ──
+
+    private async Task DownloadPdfAsync()
+    {
+        if (isGeneratingPdf) return;
+        isGeneratingPdf = true;
+        StateHasChanged();
+        await Task.Delay(1);
+
+        try
+        {
+            var pdfBytes = await PdfService.GenerateSummaryPdfAsync();
+            var fileName = $"Notes_Summary_{DateTime.Now:yyyy-MM-dd}.pdf";
+            await JS.InvokeVoidAsync("downloadFileFromBytes", fileName, "application/pdf", pdfBytes);
+            ToastService.ShowSuccess("PDF downloaded.");
+        }
+        catch (Exception)
+        {
+            ToastService.ShowError("Failed to generate PDF.");
+        }
+        finally
+        {
+            isGeneratingPdf = false;
+        }
     }
 
     // ── Navigation ──

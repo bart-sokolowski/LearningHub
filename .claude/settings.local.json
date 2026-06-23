@@ -9,7 +9,18 @@
       "Bash(dotnet ef migrations add:*)",
       "Bash(dotnet ef database:*)",
       "Bash(dotnet ef migrations remove:*)",
-      "Bash(dotnet build:*)"
+      "Bash(dotnet build:*)",
+      "Bash(dotnet add package:*)",
+      "Bash(git checkout *)",
+      "Read(//c/ProgramData/NuGet/**)",
+      "Read(//c/Users/bar77/Documents/**)",
+      "Read(//c/Users/bar77/**)",
+      "Bash(xxd)",
+      "Read(//c/Program Files \\(x86\\)/NuGet/Config/**)",
+      "Read(//c/Program Files/NuGet/**)",
+      "Bash(dotnet nuget locals *)",
+      "Bash(dotnet restore *)",
+      "Bash(echo \"---exit code: $?---\")"
     ]
   }
 }
