@@ -203,6 +203,24 @@ namespace JobApplicationManager.Services
                 .ToListAsync();
         }
 
+        public async Task<List<JobApplication>> GetStaleApplicationsAsync(int days)
+        {
+            var userId = await _currentUser.RequireUserIdAsync();
+            await using var db = await _factory.CreateDbContextAsync();
+            var cutoff = DateTime.UtcNow.AddDays(-days);
+
+            // "Stale" = still in play, but nothing logged (applied or updated) since cutoff
+            return await db.JobApplications.AsNoTracking()
+                .Where(a => a.UserId == userId
+                    && a.Status != ApplicationStatus.Archived
+                    && a.Status != ApplicationStatus.Rejected
+                    && a.Status != ApplicationStatus.Accepted
+                    && a.AppliedDate <= cutoff
+                    && !a.Updates!.Any(u => u.CreatedAt > cutoff))
+                .OrderBy(a => a.AppliedDate)
+                .ToListAsync();
+        }
+
         public async Task AddEventAsync(ScheduledEvent scheduledEvent)
         {
             var userId = await _currentUser.RequireUserIdAsync();

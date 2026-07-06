@@ -125,6 +125,10 @@ namespace JobApplicationManager.Migrations
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("SeenMilestones")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Skills")
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
@@ -139,6 +143,9 @@ namespace JobApplicationManager.Migrations
                     b.Property<string>("UserName")
                         .HasMaxLength(256)
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("WeeklyGoal")
+                        .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 

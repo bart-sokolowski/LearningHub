@@ -6,6 +6,8 @@
 @using Microsoft.JSInterop
 @inject IApplicationsService AppService
 @inject IJSRuntime JS
+@inject Microsoft.AspNetCore.Identity.UserManager<ApplicationUser> UserManager
+@inject ToastService ToastService
 
 
 <div class="form-container">
@@ -26,6 +28,46 @@
     }
     else
     {
+        <!-- Momentum -->
+        <div class="momentum-card">
+            <div class="momentum-ring-wrap">
+                <svg class="momentum-ring" viewBox="0 0 120 120">
+                    <circle class="momentum-ring-bg" cx="60" cy="60" r="52" />
+                    <circle class="momentum-ring-fill" cx="60" cy="60" r="52"
+                            stroke-dasharray="@RingCircumference"
+                            stroke-dashoffset="@RingOffset" />
+                </svg>
+                <div class="momentum-ring-label">
+                    <span class="momentum-count">@weekCount</span>
+                    <span class="momentum-goal">/ @weeklyGoal</span>
+                </div>
+            </div>
+            <div class="momentum-info">
+                <h3 class="momentum-title">
+                    @(weekCount >= weeklyGoal ? "Weekly goal hit! 🎉" : "This week's applications")
+                </h3>
+                <p class="momentum-subtitle">
+                    @if (streak > 1)
+                    {
+                        <span class="momentum-streak">🔥 @streak-week streak</span>
+                        <span> — keep it alive with @Math.Max(0, weeklyGoal - weekCount) more this week</span>
+                    }
+                    else if (weekCount > 0)
+                    {
+                        <span>Nice start — @Math.Max(0, weeklyGoal - weekCount) to go this week</span>
+                    }
+                    else
+                    {
+                        <span>Send your first application this week to start a streak</span>
+                    }
+                </p>
+                <label class="momentum-goal-edit">
+                    Weekly goal:
+                    <input type="number" min="1" max="50" value="@weeklyGoal" @onchange="SaveWeeklyGoalAsync" />
+                </label>
+            </div>
+        </div>
+
         <!-- Stats Cards -->
         <div class="stats-grid">
             <div class="stat-card stat-total">
@@ -57,7 +99,7 @@
             </div>
         </div>
 
-        @if (followUpsDue.Any())
+        @if (followUpsDue.Any() || staleApplications.Any())
         {
             <!-- Follow-up reminders -->
             <div class="events-section" style="margin-top:2rem; border-left:4px solid var(--warning);">
@@ -79,6 +121,22 @@
                                 </span>
                             </span>
                             <a href="/applications/@app.Id" style="color:var(--primary); text-decoration:none; white-space:nowrap;">View →</a>
+                        </div>
+                    }
+                    @foreach (var app in staleApplications)
+                    {
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:1rem; font-size:0.9rem;">
+                            <span>
+                                <strong>@app.CompanyName</strong>
+                                @if (!string.IsNullOrEmpty(app.JobTitle))
+                                {
+                                    <span style="color:var(--gray-500);"> (@app.JobTitle)</span>
+                                }
+                                <span style="color:var(--gray-500);">
+                                    — quiet for @((int)(DateTime.UtcNow - app.AppliedDate).TotalDays) days, time to follow up?
+                                </span>
+                            </span>
+                            <a href="/applications/@app.Id" style="color:var(--primary); text-decoration:none; white-space:nowrap;">Log follow-up →</a>
                         </div>
                     }
                 </div>
@@ -190,7 +248,19 @@
 </div>
 
 @code {
+    [CascadingParameter] Task<Microsoft.AspNetCore.Components.Authorization.AuthenticationState>? AuthState { get; set; }
+
     bool loading = true;
+    ApplicationUser? currentUser;
+    int weekCount = 0;
+    int weeklyGoal = 5;
+    int streak = 0;
+    List<JobApplication> staleApplications = new();
+
+    const double RingCircumference = 2 * Math.PI * 52;
+    double RingOffset => weeklyGoal <= 0
+        ? RingCircumference
+        : RingCircumference * (1 - Math.Min(1.0, (double)weekCount / weeklyGoal));
     int total = 0;
     int open = 0;
     int archived = 0;
@@ -238,7 +308,58 @@
             .OrderBy(a => a.NextFollowUpDate)
             .ToList();
 
+        // ── Momentum ──
+        var appliedDates = allApplications.Select(a => a.AppliedDate).ToList();
+        weekCount = Momentum.ApplicationsThisWeek(appliedDates, DateTime.Today);
+        streak = Momentum.StreakWeeks(appliedDates, DateTime.Today);
+
+        // ponytail: 10-day threshold hardcoded; make it a setting if anyone asks
+        var followUpIds = followUpsDue.Select(a => a.Id).ToHashSet();
+        staleApplications = (await AppService.GetStaleApplicationsAsync(10))
+            .Where(a => !followUpIds.Contains(a.Id))
+            .ToList();
+
+        if (AuthState != null)
+        {
+            var state = await AuthState;
+            currentUser = await UserManager.GetUserAsync(state.User);
+            if (currentUser != null)
+            {
+                weeklyGoal = currentUser.WeeklyGoal;
+                await CelebrateNewMilestonesAsync();
+            }
+        }
+
         loading = false;
+    }
+
+    private async Task CelebrateNewMilestonesAsync()
+    {
+        if (currentUser == null) return;
+
+        var seen = (currentUser.SeenMilestones ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .ToHashSet();
+        var achieved = Momentum.AchievedMilestones(allApplications.Select(a => a.Status).ToList());
+        var fresh = achieved.Where(m => !seen.Contains(m.Key)).ToList();
+        if (!fresh.Any()) return;
+
+        foreach (var (key, message) in fresh)
+        {
+            ToastService.ShowSuccess(message);
+            seen.Add(key);
+        }
+        currentUser.SeenMilestones = string.Join(',', seen);
+        await UserManager.UpdateAsync(currentUser);
+    }
+
+    private async Task SaveWeeklyGoalAsync(ChangeEventArgs e)
+    {
+        if (currentUser == null) return;
+        if (!int.TryParse(e.Value?.ToString(), out var goal) || goal < 1 || goal > 50) return;
+        weeklyGoal = goal;
+        currentUser.WeeklyGoal = goal;
+        await UserManager.UpdateAsync(currentUser);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

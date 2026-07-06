@@ -2380,6 +2380,103 @@ html[data-theme="dark"] body {
     opacity: 0.4;
 }
 
+/* ── Momentum (dashboard goal ring + streak) ── */
+.momentum-card {
+    display: flex;
+    align-items: center;
+    gap: 1.75rem;
+    background: var(--surface);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    padding: 1.5rem 2rem;
+    margin-bottom: 2rem;
+}
+
+.momentum-ring-wrap {
+    position: relative;
+    width: 110px;
+    height: 110px;
+    flex-shrink: 0;
+}
+
+.momentum-ring {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+}
+
+.momentum-ring-bg {
+    fill: none;
+    stroke: var(--gray-200);
+    stroke-width: 10;
+}
+
+.momentum-ring-fill {
+    fill: none;
+    stroke: var(--primary);
+    stroke-width: 10;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.6s ease;
+}
+
+.momentum-ring-label {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+}
+
+.momentum-count {
+    font-size: 1.75rem;
+    font-weight: 800;
+    color: var(--gray-900);
+}
+
+.momentum-goal {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--gray-400);
+}
+
+.momentum-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--gray-900);
+    margin: 0 0 0.35rem;
+}
+
+.momentum-subtitle {
+    font-size: 0.9rem;
+    color: var(--gray-500);
+    margin: 0 0 0.6rem;
+}
+
+.momentum-streak {
+    font-weight: 700;
+    color: var(--primary);
+}
+
+.momentum-goal-edit {
+    font-size: 0.8rem;
+    color: var(--gray-500);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+    .momentum-goal-edit input {
+        width: 3.5rem;
+        padding: 0.25rem 0.4rem;
+        border: 1px solid var(--gray-200);
+        border-radius: 6px;
+        background: var(--surface);
+        color: var(--gray-800);
+        font-size: 0.85rem;
+    }
+
 /* ── Wiki-link autocomplete (rich text editor) ── */
 .wikilink-dropdown {
     position: absolute;

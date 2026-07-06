@@ -45,5 +45,12 @@ namespace JobApplicationManager.Models
         public string? CustomSectionsJson { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+        // Momentum: applications-per-week target shown as the dashboard goal ring
+        public int WeeklyGoal { get; set; } = 5;
+
+        // Comma-separated milestone keys already celebrated (first_app, first_response, ...)
+        [MaxLength(300)]
+        public string? SeenMilestones { get; set; }
     }
 }

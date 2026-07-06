@@ -19,6 +19,7 @@ namespace JobApplicationManager.Services
 
         Task<List<ScheduledEvent>> GetEventsAsync(int applicationId);
         Task<List<ScheduledEvent>> GetUpcomingEventsAsync();
+        Task<List<JobApplication>> GetStaleApplicationsAsync(int days);
         Task AddEventAsync(ScheduledEvent scheduledEvent);
         Task DeleteEventAsync(int eventId);
     }
