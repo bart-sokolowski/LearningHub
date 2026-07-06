@@ -12,7 +12,11 @@ namespace JobApplicationManager.Services
         /// otherwise the best available personal link.</summary>
         string? PrimaryLink(ApplicationUser user, string? baseUrl);
 
-        /// <summary>PNG QR code (base64, no data: prefix) pointing at the user's primary link.</summary>
+        /// <summary>vCard 3.0 text — scanning/importing it adds the user to contacts.</summary>
+        string GenerateVCard(ApplicationUser user, string? baseUrl);
+
+        /// <summary>PNG QR code (base64, no data: prefix) encoding the user's vCard,
+        /// so a scan saves the contact even offline.</summary>
         string? GenerateQrBase64(ApplicationUser user, string? baseUrl);
 
         /// <summary>Printable PDF business card (standard 85 x 55 mm, front side).</summary>
@@ -32,13 +36,49 @@ namespace JobApplicationManager.Services
                 ?? (string.IsNullOrEmpty(user.Email) ? null : $"mailto:{user.Email}");
         }
 
+        public string GenerateVCard(ApplicationUser user, string? baseUrl)
+        {
+            static string Esc(string s) => s.Replace("\\", "\\\\").Replace(",", "\\,").Replace(";", "\\;");
+
+            var name = user.DisplayName ?? user.Email ?? "";
+            var parts = name.Trim().Split(' ', 2);
+            var first = parts[0];
+            var last = parts.Length > 1 ? parts[1] : "";
+
+            var lines = new List<string>
+            {
+                "BEGIN:VCARD",
+                "VERSION:3.0",
+                $"N:{Esc(last)};{Esc(first)};;;",
+                $"FN:{Esc(name)}"
+            };
+
+            if (!string.IsNullOrEmpty(user.Headline))
+                lines.Add($"TITLE:{Esc(user.Headline)}");
+            if (!string.IsNullOrEmpty(user.Email))
+                lines.Add($"EMAIL;TYPE=INTERNET:{user.Email}");
+            if (!string.IsNullOrEmpty(user.PhoneNumber))
+                lines.Add($"TEL;TYPE=CELL:{user.PhoneNumber}");
+            if (!string.IsNullOrEmpty(user.Location))
+                lines.Add($"ADR;TYPE=HOME:;;{Esc(user.Location)};;;;");
+
+            // Primary link first (public profile when live), then the rest, deduped.
+            var urls = new[] { PrimaryLink(user, baseUrl), user.LinkedInUrl, user.GitHubUrl, user.PortfolioUrl }
+                .Where(u => !string.IsNullOrEmpty(u) && !u!.StartsWith("mailto:"))
+                .Distinct();
+            foreach (var url in urls)
+                lines.Add($"URL:{url}");
+
+            lines.Add("END:VCARD");
+            return string.Join("\r\n", lines);
+        }
+
         public string? GenerateQrBase64(ApplicationUser user, string? baseUrl)
         {
-            var link = PrimaryLink(user, baseUrl);
-            if (link == null) return null;
+            var vcard = GenerateVCard(user, baseUrl);
 
             using var generator = new QRCodeGenerator();
-            using var data = generator.CreateQrCode(link, QRCodeGenerator.ECCLevel.Q);
+            using var data = generator.CreateQrCode(vcard, QRCodeGenerator.ECCLevel.Q);
             var png = new PngByteQRCode(data).GetGraphic(10);
             return Convert.ToBase64String(png);
         }
@@ -86,6 +126,8 @@ namespace JobApplicationManager.Services
                             row.ConstantItem(64).AlignMiddle().Column(col =>
                             {
                                 col.Item().Background(Colors.White).Padding(4).Image(qrBytes);
+                                col.Item().PaddingTop(3).AlignCenter()
+                                    .Text("SCAN TO SAVE").FontSize(5).FontColor("#b8a389").LetterSpacing(0.15f);
                             });
                         }
                     });

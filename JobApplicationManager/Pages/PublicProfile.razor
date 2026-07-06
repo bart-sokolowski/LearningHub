@@ -6,6 +6,8 @@
 @using JobApplicationManager.Models
 @using Microsoft.EntityFrameworkCore
 @inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject JobApplicationManager.Services.IBusinessCardService CardService
+@inject NavigationManager Nav
 
 @if (user == null)
 {
@@ -85,6 +87,17 @@ else
             </section>
         }
 
+        <section class="public-section public-save-contact">
+            <a class="public-save-btn" href="/u/@Slug/vcard" download>💾 Save my contact</a>
+            @if (qrBase64 != null)
+            {
+                <div class="public-qr">
+                    <img src="data:image/png;base64,@qrBase64" alt="Scan to save contact" />
+                    <span>Scan to save</span>
+                </div>
+            }
+        </section>
+
         <div class="public-footer">Made with JobTracker</div>
     </div>
 }
@@ -95,6 +108,7 @@ else
     private ApplicationUser? user;
     private List<string> skills = new();
     private List<ResumeSection> resumeSections = new();
+    private string? qrBase64;
 
     private bool HasContact =>
         !string.IsNullOrEmpty(user?.Email) || !string.IsNullOrEmpty(user?.LinkedInUrl)
@@ -112,6 +126,8 @@ else
             // generic 404 chrome — this page is seen by anonymous QR visitors.
             return;
         }
+
+        qrBase64 = CardService.GenerateQrBase64(user, Nav.BaseUri);
 
         skills = (user.Skills ?? "")
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)

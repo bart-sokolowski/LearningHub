@@ -2841,9 +2841,15 @@ html[data-theme="dark"] .rich-editor-shell .ql-toolbar .ql-picker-label {
 /* ============================================
    Public resume page (/u/{slug})
    ============================================ */
+/* Public profile is dark-native by design — it's a standalone "digital business
+   card" for anonymous QR visitors, independent of the app theme. */
 .public-page {
     min-height: 100vh;
-    background: var(--page-gradient);
+    background:
+        radial-gradient(ellipse 60% 40% at 15% 10%, rgba(196, 106, 61, 0.28), transparent),
+        radial-gradient(ellipse 50% 35% at 85% 85%, rgba(230, 169, 92, 0.18), transparent),
+        radial-gradient(ellipse 40% 40% at 70% 20%, rgba(120, 70, 160, 0.12), transparent),
+        #17110c;
     padding: 3rem 1rem 4rem;
     display: flex;
     justify-content: center;
@@ -2851,22 +2857,47 @@ html[data-theme="dark"] .rich-editor-shell .ql-toolbar .ql-picker-label {
 }
 
 .public-card {
+    position: relative;
     width: 100%;
     max-width: 620px;
-    background: var(--surface);
-    border: 1px solid var(--gray-200);
+    background: rgba(38, 28, 20, 0.72);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid transparent;
     border-radius: var(--radius-xl);
-    box-shadow: var(--shadow-xl);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
     padding: 0 2.5rem 2.5rem;
     overflow: hidden;
     animation: fadeInUp 0.5s ease;
+    /* Animated gradient border via masked ::before */
+    color: #eee4d6;
+}
+
+    .public-card::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        padding: 1px;
+        background: linear-gradient(120deg, #e6a95c, #c46a3d, #8a5cc4, #e6a95c) border-box;
+        background-size: 300% 300%;
+        -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+        -webkit-mask-composite: xor;
+        mask-composite: exclude;
+        animation: publicBorderFlow 8s linear infinite;
+        pointer-events: none;
+    }
+
+@keyframes publicBorderFlow {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 300% 50%; }
 }
 
 .public-hero {
     text-align: center;
     padding: 2.5rem 0 2rem;
     margin: 0 -2.5rem 2rem;
-    background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+    background: linear-gradient(135deg, rgba(196, 106, 61, 0.85) 0%, rgba(230, 169, 92, 0.75) 100%);
     color: #fff;
 }
 
@@ -2915,14 +2946,14 @@ html[data-theme="dark"] .rich-editor-shell .ql-toolbar .ql-picker-label {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: var(--gray-400);
+    color: #b8a389;
     margin: 0 0 0.75rem;
 }
 
 .public-summary {
     font-size: 0.98rem;
     line-height: 1.7;
-    color: var(--gray-700);
+    color: #ddd0be;
     margin: 0;
     white-space: pre-wrap;
 }
@@ -2934,8 +2965,9 @@ html[data-theme="dark"] .rich-editor-shell .ql-toolbar .ql-picker-label {
 }
 
 .public-skill {
-    background: var(--primary-light);
-    color: var(--primary-dark);
+    background: rgba(230, 169, 92, 0.14);
+    color: #e6a95c;
+    border: 1px solid rgba(230, 169, 92, 0.3);
     font-size: 0.82rem;
     font-weight: 600;
     border-radius: 999px;
@@ -2953,20 +2985,75 @@ html[data-theme="dark"] .rich-editor-shell .ql-toolbar .ql-picker-label {
     align-items: center;
     gap: 0.4rem;
     padding: 0.55rem 1rem;
-    background: var(--surface-2);
-    border: 1px solid var(--gray-200);
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 10px;
     font-size: 0.88rem;
     font-weight: 600;
-    color: var(--gray-700);
+    color: #ddd0be;
     text-decoration: none;
     transition: all 0.18s ease;
 }
 
     .public-link-chip:hover {
-        border-color: var(--primary);
-        color: var(--primary);
+        border-color: #e6a95c;
+        color: #e6a95c;
         transform: translateY(-1px);
+    }
+
+.public-save-contact {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+    flex-wrap: wrap;
+    padding: 1.25rem 1.5rem;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--radius-lg);
+}
+
+.public-save-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1.5rem;
+    background: linear-gradient(135deg, #c46a3d, #e6a95c);
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.95rem;
+    border-radius: 12px;
+    text-decoration: none;
+    box-shadow: 0 6px 20px rgba(196, 106, 61, 0.4);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+    .public-save-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 28px rgba(196, 106, 61, 0.55);
+        color: #fff;
+    }
+
+.public-qr {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+    .public-qr img {
+        width: 92px;
+        height: 92px;
+        border-radius: 10px;
+        background: #fff;
+        padding: 5px;
+    }
+
+    .public-qr span {
+        font-size: 0.72rem;
+        color: #b8a389;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
     }
 
 .public-footer {
@@ -2991,11 +3078,11 @@ html[data-theme="dark"] .rich-editor-shell .ql-toolbar .ql-picker-label {
 .public-unavailable h1 {
     font-size: 1.5rem;
     font-weight: 700;
-    color: var(--gray-900);
+    color: #eee4d6;
     margin: 0 0 0.5rem;
 }
 
 .public-unavailable p {
-    color: var(--gray-500);
+    color: #b8a389;
     margin: 0;
 }

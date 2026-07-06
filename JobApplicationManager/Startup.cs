@@ -175,6 +175,24 @@ namespace JobApplicationManager
                     "text/calendar", $"event-{ev.Id}.ics");
             }).RequireAuthorization();
 
+            // Anonymous, like the public profile page itself — only exposed for live public profiles.
+            app.MapGet("/u/{slug}/vcard", async (
+                string slug,
+                HttpContext ctx,
+                IDbContextFactory<ApplicationDbContext> factory,
+                IBusinessCardService cards) =>
+            {
+                await using var db = await factory.CreateDbContextAsync();
+                var profileUser = await db.Users.AsNoTracking()
+                    .FirstOrDefaultAsync(u => u.PublicSlug == slug && u.IsPublicProfile);
+                if (profileUser == null) return Results.NotFound();
+
+                var baseUrl = $"{ctx.Request.Scheme}://{ctx.Request.Host}";
+                var vcf = cards.GenerateVCard(profileUser, baseUrl);
+                var fileName = $"{(profileUser.DisplayName ?? "contact").Replace(' ', '-')}.vcf";
+                return Results.File(System.Text.Encoding.UTF8.GetBytes(vcf), "text/vcard", fileName);
+            });
+
             app.MapRazorComponents<App>()
                 .AddInteractiveServerRenderMode();
 
