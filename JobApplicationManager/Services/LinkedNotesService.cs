@@ -51,13 +51,17 @@ namespace JobApplicationManager.Services
             var userId = await _currentUser.RequireUserIdAsync();
             await using var db = await _factory.CreateDbContextAsync();
 
-            // One query: every link touching one of the user's notes, counted per note.
+            // One query: every link touching one of the user's notes; flatten + count
+            // client-side (EF can't translate an inline array SelectMany to SQL).
             var pairs = await db.LinkedNotes.AsNoTracking()
                 .Where(l => l.SourceNote!.UserId == userId)
-                .SelectMany(l => new[] { l.SourceNoteId, l.TargetNoteId })
+                .Select(l => new { l.SourceNoteId, l.TargetNoteId })
                 .ToListAsync();
 
-            return pairs.GroupBy(id => id).ToDictionary(g => g.Key, g => g.Count());
+            return pairs
+                .SelectMany(p => new[] { p.SourceNoteId, p.TargetNoteId })
+                .GroupBy(id => id)
+                .ToDictionary(g => g.Key, g => g.Count());
         }
 
         public async Task<List<LinkedNote>> GetAllLinksAsync()

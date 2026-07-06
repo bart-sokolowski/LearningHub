@@ -2321,6 +2321,8 @@ html[data-theme="dark"] body {
     border-radius: var(--radius);
     padding: 0.9rem 1rem;
     cursor: grab;
+    user-select: none; /* dragging must not select card text */
+    -webkit-user-select: none;
     box-shadow: var(--shadow-sm);
     transition: box-shadow 0.15s ease, transform 0.15s ease, border-color 0.15s ease;
 }
