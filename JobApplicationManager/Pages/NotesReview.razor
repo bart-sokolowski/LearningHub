@@ -1,0 +1,132 @@
+@page "/notes/review"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@using JobApplicationManager.Models.LearningHub
+@using JobApplicationManager.Services
+@inject INotesService NotesService
+@inject ICategoryService CategoryService
+
+<div class="board-page">
+    <div class="page-header">
+        <div class="header-content">
+            <h1 class="page-title">Flashcard Review</h1>
+            <p class="page-subtitle">Flip through your prep cards before the interview</p>
+        </div>
+        <a href="/notes" class="btn btn-secondary">← Back to Notes</a>
+    </div>
+
+    @if (loading)
+    {
+        <div class="loading-state">
+            <div class="spinner"></div>
+            <p>Shuffling your deck...</p>
+        </div>
+    }
+    else if (!allCards.Any())
+    {
+        <div class="empty-state">
+            <div class="empty-icon">🎴</div>
+            <h3 class="empty-title">No flashcards yet</h3>
+            <p class="empty-text">Mark a note as a flashcard (title = question, body = answer) and it will show up here.</p>
+        </div>
+    }
+    else
+    {
+        <div class="controls-bar">
+            <div class="filter-group">
+                <label class="filter-label">Category:</label>
+                <select class="filter-select" @bind="selectedCategoryId" @bind:after="ApplyFilter">
+                    <option value="">All Categories</option>
+                    @foreach (var c in categories)
+                    {
+                        <option value="@c.Id">@c.CategoryName</option>
+                    }
+                </select>
+            </div>
+            <button class="btn btn-secondary" @onclick="Shuffle">🔀 Reshuffle</button>
+            <span class="results-count">Card @(deck.Any() ? currentIndex + 1 : 0) of @deck.Count</span>
+        </div>
+
+        @if (!deck.Any())
+        {
+            <div class="empty-state">
+                <p class="empty-text">No flashcards in this category.</p>
+            </div>
+        }
+        else
+        {
+            var card = deck[currentIndex];
+            <div class="flashcard-stage">
+                <div class="flashcard @(showAnswer ? "flipped" : "")" @onclick="() => showAnswer = !showAnswer">
+                    @if (!showAnswer)
+                    {
+                        <div class="flashcard-side">
+                            <span class="flashcard-hint">QUESTION — tap to reveal</span>
+                            <h2 class="flashcard-question">@card.Title</h2>
+                            @if (card.Category != null)
+                            {
+                                <span class="flashcard-cat">@card.Category.CategoryName</span>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="flashcard-side">
+                            <span class="flashcard-hint">ANSWER</span>
+                            <div class="flashcard-answer rich-content">@((MarkupString)card.Description)</div>
+                        </div>
+                    }
+                </div>
+
+                <div class="flashcard-nav">
+                    <button class="btn btn-secondary" @onclick="Prev" disabled="@(currentIndex == 0)">← Previous</button>
+                    <button class="btn btn-primary" @onclick="Next" disabled="@(currentIndex >= deck.Count - 1)">Next →</button>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private bool loading = true;
+    private List<Note> allCards = new();
+    private List<Note> deck = new();
+    private List<Category> categories = new();
+    private Guid? selectedCategoryId;
+    private int currentIndex;
+    private bool showAnswer;
+    private readonly Random rng = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        categories = (await CategoryService.GetAllAsync()).ToList();
+        allCards = (await NotesService.GetAllAsync()).Where(n => n.IsFlashcard).ToList();
+        ApplyFilter();
+        loading = false;
+    }
+
+    private void ApplyFilter()
+    {
+        deck = selectedCategoryId.HasValue
+            ? allCards.Where(n => n.CategoryId == selectedCategoryId.Value).ToList()
+            : allCards.ToList();
+        Shuffle();
+    }
+
+    private void Shuffle()
+    {
+        deck = deck.OrderBy(_ => rng.Next()).ToList();
+        currentIndex = 0;
+        showAnswer = false;
+    }
+
+    private void Next()
+    {
+        if (currentIndex < deck.Count - 1) { currentIndex++; showAnswer = false; }
+    }
+
+    private void Prev()
+    {
+        if (currentIndex > 0) { currentIndex--; showAnswer = false; }
+    }
+}

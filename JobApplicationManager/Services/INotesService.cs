@@ -15,5 +15,6 @@ namespace JobApplicationManager.Services
         Task DeleteAsync(Guid id);
         Task<IEnumerable<Note>> GetConnectedNotesAsync(Guid noteId);
         Task<IEnumerable<Note>> GetAllExceptAsync(Guid excludeNoteId);
+        Task<IEnumerable<Note>> GetByApplicationAsync(int jobApplicationId);
     }
 }

@@ -10,6 +10,11 @@
     [Parameter] public string InitialHtml { get; set; } = "";
     [Parameter] public string Placeholder { get; set; } = "Write something...";
 
+    /// <summary>Notes offered by the [[wiki-link]] autocomplete.</summary>
+    [Parameter] public IEnumerable<LinkOption>? LinkableNotes { get; set; }
+
+    public record LinkOption(Guid Id, string Title);
+
     private readonly string editorId = $"rte-{Guid.NewGuid():N}";
     private bool initialized;
 
@@ -18,7 +23,8 @@
         if (firstRender && !initialized)
         {
             initialized = true;
-            await JS.InvokeVoidAsync("initRichEditor", editorId, InitialHtml, Placeholder);
+            await JS.InvokeVoidAsync("initRichEditor", editorId, InitialHtml, Placeholder,
+                LinkableNotes?.ToArray() ?? Array.Empty<LinkOption>());
         }
     }
 

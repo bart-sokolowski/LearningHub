@@ -28,6 +28,9 @@ namespace JobApplicationManager.Models.LearningHub
         // Optional link to a job application (e.g. interview prep notes)
         public int? JobApplicationId { get; set; }
 
+        // Flashcard notes appear in /notes/review: title = question, body = answer
+        public bool IsFlashcard { get; set; }
+
         public Category? Category { get; set; }
         public ICollection<LinkedNote> LinkedFrom { get; set; } = new List<LinkedNote>();
         public ICollection<LinkedNote> LinkedTo { get; set; } = new List<LinkedNote>();

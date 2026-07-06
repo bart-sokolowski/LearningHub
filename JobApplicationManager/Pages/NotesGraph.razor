@@ -1,0 +1,115 @@
+@page "/notes/graph"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@using JobApplicationManager.Models.LearningHub
+@using JobApplicationManager.Services
+@using Microsoft.JSInterop
+@inject INotesService NotesService
+@inject ILinkedNotesService LinkedNotesService
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div class="board-page">
+    <div class="page-header">
+        <div class="header-content">
+            <h1 class="page-title">Knowledge Graph</h1>
+            <p class="page-subtitle">Your notes as a network — tap a node to open it</p>
+        </div>
+        <a href="/notes" class="btn btn-secondary">← Back to Notes</a>
+    </div>
+
+    @if (loading)
+    {
+        <div class="loading-state">
+            <div class="spinner"></div>
+            <p>Building your graph...</p>
+        </div>
+    }
+    else if (!hasNotes)
+    {
+        <div class="empty-state">
+            <div class="empty-icon">🕸</div>
+            <h3 class="empty-title">Nothing to map yet</h3>
+            <p class="empty-text">Create some notes and link them with [[wiki-links]] to see your knowledge network.</p>
+        </div>
+    }
+    else
+    {
+        <div id="notes-graph" class="notes-graph-canvas"></div>
+    }
+</div>
+
+@code {
+    private bool loading = true;
+    private bool hasNotes;
+    private object[] nodes = Array.Empty<object>();
+    private object[] edges = Array.Empty<object>();
+    private bool graphPending;
+
+    // Node colors cycle per category; matches the app's note accent palette
+    private static readonly string[] palette =
+        { "#c46a3d", "#3d7ec4", "#3dc47e", "#e0b25a", "#c43d6a", "#8a5cc4", "#5cc4b8" };
+
+    protected override async Task OnInitializedAsync()
+    {
+        var notes = (await NotesService.GetAllAsync()).ToList();
+        var links = await LinkedNotesService.GetAllLinksAsync();
+        hasNotes = notes.Any();
+
+        var noteIds = notes.Select(n => n.Id).ToHashSet();
+        var linkCounts = await LinkedNotesService.GetLinkCountsAsync();
+
+        var categoryColor = notes
+            .Select(n => n.Category?.CategoryName ?? "")
+            .Distinct()
+            .Select((name, i) => (name, color: palette[i % palette.Length]))
+            .ToDictionary(x => x.name, x => x.color);
+
+        nodes = notes.Select(n => new
+        {
+            data = new
+            {
+                id = n.Id.ToString(),
+                label = n.Title,
+                color = categoryColor[n.Category?.CategoryName ?? ""],
+                size = 24 + Math.Min(36, (linkCounts.TryGetValue(n.Id, out var c) ? c : 0) * 6)
+            }
+        }).ToArray<object>();
+
+        edges = links
+            .Where(l => noteIds.Contains(l.SourceNoteId) && noteIds.Contains(l.TargetNoteId))
+            .Select(l => new
+            {
+                data = new
+                {
+                    id = l.Id.ToString(),
+                    source = l.SourceNoteId.ToString(),
+                    target = l.TargetNoteId.ToString()
+                }
+            }).ToArray<object>();
+
+        graphPending = true;
+        loading = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (graphPending && !loading && hasNotes)
+        {
+            graphPending = false;
+            await JS.InvokeVoidAsync("initNotesGraph", "notes-graph", nodes, edges);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("disposeNotesGraph");
+        }
+        catch
+        {
+            // Circuit may already be gone
+        }
+    }
+}

@@ -8,6 +8,7 @@
 @using Microsoft.AspNetCore.Identity
 @inject IApplicationsService AppService
 @inject IDocumentsService DocumentsService
+@inject INotesService NotesService
 @inject IAiService AiService
 @inject UserManager<ApplicationUser> UserManager
 @inject NavigationManager Navigation
@@ -398,6 +399,32 @@
                         }
                     </div>
                     }
+
+                    <!-- Learning Hub notes linked to this application -->
+                    <div class="quick-actions" style="margin-top:1.5rem;">
+                        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.75rem;">
+                            <h3 class="actions-title" style="margin:0;">Learning Hub Notes</h3>
+                            <a class="btn btn-secondary" href="/notes?newForApp=@Id">+ New note</a>
+                        </div>
+                        @if (!linkedHubNotes.Any())
+                        {
+                            <p style="color: var(--gray-500); font-size: 0.875rem;">
+                                No notes linked yet — interview prep, research, and questions for this company live here.
+                            </p>
+                        }
+                        else
+                        {
+                            <div class="linked-chips">
+                                @foreach (var n in linkedHubNotes)
+                                {
+                                    <a class="linked-chip" href="/notes/@n.Id">
+                                        @(n.IsFlashcard ? "🎴 " : "")@n.Title
+                                        <span class="linked-chip-cat">@(n.Category?.CategoryName ?? "")</span>
+                                    </a>
+                                }
+                            </div>
+                        }
+                    </div>
                     </div>
                 }
 
@@ -491,6 +518,7 @@
     List<ApplicationUpdate> updates = new();
     List<ScheduledEvent> scheduledEvents = new();
     List<StoredDocument> attachedDocuments = new();
+    List<JobApplicationManager.Models.LearningHub.Note> linkedHubNotes = new();
     bool confirmingDelete = false;
     bool loadingSecondary = true;
     string activeTab = "info";
@@ -534,6 +562,7 @@
                 updates = await updatesTask;
                 scheduledEvents = await eventsTask;
                 attachedDocuments = await docsTask;
+                linkedHubNotes = (await NotesService.GetByApplicationAsync(Id)).ToList();
                 loadingSecondary = false;
                 sortablePending = updates.Any() && activeTab == "notes";
                 StateHasChanged();

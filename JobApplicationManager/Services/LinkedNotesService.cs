@@ -60,6 +60,15 @@ namespace JobApplicationManager.Services
             return pairs.GroupBy(id => id).ToDictionary(g => g.Key, g => g.Count());
         }
 
+        public async Task<List<LinkedNote>> GetAllLinksAsync()
+        {
+            var userId = await _currentUser.RequireUserIdAsync();
+            await using var db = await _factory.CreateDbContextAsync();
+            return await db.LinkedNotes.AsNoTracking()
+                .Where(l => l.SourceNote!.UserId == userId)
+                .ToListAsync();
+        }
+
         public async Task<IEnumerable<LinkedNote>> GetByNoteAsync(Guid noteId)
         {
             await using var db = await _factory.CreateDbContextAsync();

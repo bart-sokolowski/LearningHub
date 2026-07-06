@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace JobApplicationManager.Services
@@ -33,6 +34,54 @@ namespace JobApplicationManager.Services
             return sanitizer;
         }
 
+        // Matches hrefs the wiki-link autocomplete inserts: /notes/{guid}
+        private static readonly Regex NoteLinkRegex =
+            new(@"href\s*=\s*""/notes/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})""",
+                RegexOptions.Compiled);
+
+        public static IReadOnlyList<Guid> ExtractNoteLinks(string? html)
+        {
+            if (string.IsNullOrEmpty(html)) return Array.Empty<Guid>();
+            return NoteLinkRegex.Matches(html)
+                .Select(m => Guid.Parse(m.Groups[1].Value))
+                .Distinct()
+                .ToList();
+        }
+
+        /// <summary>Additive sync: [[wiki-links]] found in the note body create missing
+        /// LinkedNote rows. Never deletes — removing a link stays an explicit action,
+        /// so manual links survive text edits.</summary>
+        private static async Task SyncTextLinksAsync(ApplicationDbContext db, Note note, string userId)
+        {
+            var targets = ExtractNoteLinks(note.Description)
+                .Where(g => g != note.Id)
+                .ToList();
+            if (targets.Count == 0) return;
+
+            var owned = await db.Notes
+                .Where(n => targets.Contains(n.Id) && n.UserId == userId)
+                .Select(n => n.Id)
+                .ToListAsync();
+
+            var existing = await db.LinkedNotes
+                .Where(l => l.SourceNoteId == note.Id || l.TargetNoteId == note.Id)
+                .Select(l => l.SourceNoteId == note.Id ? l.TargetNoteId : l.SourceNoteId)
+                .ToListAsync();
+            var already = existing.ToHashSet();
+
+            foreach (var targetId in owned.Where(t => !already.Contains(t)))
+            {
+                db.LinkedNotes.Add(new LinkedNote
+                {
+                    Id = Guid.NewGuid(),
+                    SourceNoteId = note.Id,
+                    TargetNoteId = targetId,
+                    CreatedDateTime = DateTime.UtcNow
+                });
+            }
+            await db.SaveChangesAsync();
+        }
+
         public async Task<Note> CreateAsync(Note note)
         {
             note.UserId = await _currentUser.RequireUserIdAsync();
@@ -41,6 +90,7 @@ namespace JobApplicationManager.Services
             await using var db = await _factory.CreateDbContextAsync();
             db.Notes.Add(note);
             await db.SaveChangesAsync();
+            await SyncTextLinksAsync(db, note, note.UserId);
             return note;
         }
 
@@ -144,9 +194,23 @@ namespace JobApplicationManager.Services
             existing.Color = note.Color;
             existing.Tags = note.Tags;
             existing.JobApplicationId = note.JobApplicationId;
+            existing.IsFlashcard = note.IsFlashcard;
             existing.UpdatedDateTime = DateTime.UtcNow;
             await db.SaveChangesAsync();
+            await SyncTextLinksAsync(db, existing, userId);
             return existing;
+        }
+
+        public async Task<IEnumerable<Note>> GetByApplicationAsync(int jobApplicationId)
+        {
+            var userId = await _currentUser.RequireUserIdAsync();
+            await using var db = await _factory.CreateDbContextAsync();
+
+            return await db.Notes.AsNoTracking()
+                .Include(n => n.Category)
+                .Where(n => n.JobApplicationId == jobApplicationId && n.UserId == userId)
+                .OrderByDescending(n => n.CreatedDateTime)
+                .ToListAsync();
         }
     }
 }

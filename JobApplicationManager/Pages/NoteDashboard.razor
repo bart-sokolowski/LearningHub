@@ -9,6 +9,7 @@
 @inject INotesService NotesService
 @inject ICategoryService CategoryService
 @inject ILinkedNotesService LinkedNotesService
+@inject IApplicationsService ApplicationsService
 @inject ToastService ToastService
 @inject NavigationManager Navigation
 @inject INotesPdfService PdfService
@@ -24,6 +25,8 @@
             <p class="page-subtitle">Capture ideas, link them, and explore your learning clusters</p>
         </div>
         <div class="header-actions">
+            <a href="/notes/graph" class="btn btn-secondary">🕸 Graph</a>
+            <a href="/notes/review" class="btn btn-secondary">🎴 Review</a>
             <button class="btn-download" @onclick="DownloadPdfAsync" disabled="@isGeneratingPdf">
                 @if (isGeneratingPdf)
                 {
@@ -189,7 +192,10 @@
                     </div>
                     <div class="form-field full-width">
                         <label class="field-label required">Description</label>
-                        <RichTextEditor @ref="createEditor" Placeholder="Write your note — headings, lists, colors and code are supported..." />
+                        <RichTextEditor @ref="createEditor"
+                                        LinkableNotes="LinkOptionsFor(null)"
+                                        Placeholder="Write your note — type [[ to link another note..." />
+                        <span class="field-hint">Tip: type <strong>[[</strong> to link another note inline.</span>
                     </div>
                     <div class="form-field">
                         <label class="field-label">Accent Color</label>
@@ -207,24 +213,22 @@
                         <label class="field-label">Tags <span class="optional-hint">(comma separated)</span></label>
                         <InputText class="field-input" @bind-Value="newNote.Tags" placeholder="e.g. csharp, interviews, ef-core" />
                     </div>
-                    <div class="form-field full-width">
-                        <label class="field-label">Link to existing notes</label>
-                        <select class="field-select" multiple size="4" @onchange="OnCreateLinksChanged">
-                            @foreach (var n in allNotesForLinking)
+                    <div class="form-field">
+                        <label class="field-label">Related application <span class="optional-hint">(optional)</span></label>
+                        <InputSelect class="field-select" @bind-Value="newNote.JobApplicationId">
+                            <option value="">None</option>
+                            @foreach (var a in applications)
                             {
-                                <option value="@n.Id" selected="@createLinkedNoteIds.Contains(n.Id)">
-                                    @n.Title (@(n.Category?.CategoryName ?? "\u2014"))
-                                </option>
+                                <option value="@a.Id">@a.CompanyName@(string.IsNullOrEmpty(a.JobTitle) ? "" : $" \u2014 {a.JobTitle}")</option>
                             }
-                        </select>
-                        @if (!allNotesForLinking.Any())
-                        {
-                            <span class="field-hint">No existing notes to link to yet.</span>
-                        }
-                        else
-                        {
-                            <span class="field-hint">Hold Ctrl / Cmd to select multiple notes.</span>
-                        }
+                        </InputSelect>
+                    </div>
+                    <div class="form-field">
+                        <label class="field-label">Flashcard</label>
+                        <label class="checkbox-label">
+                            <InputCheckbox @bind-Value="newNote.IsFlashcard" />
+                            <span>Reviewable: title = question, body = answer</span>
+                        </label>
                     </div>
                     <div class="form-field full-width">
                         <div class="form-actions">
@@ -326,7 +330,10 @@
                     </div>
                     <div class="form-field full-width">
                         <label class="field-label required">Description</label>
-                        <RichTextEditor @ref="editEditor" InitialHtml="@editNote.Description" />
+                        <RichTextEditor @ref="editEditor"
+                                        LinkableNotes="LinkOptionsFor(editNote.Id)"
+                                        InitialHtml="@editNote.Description" />
+                        <span class="field-hint">Tip: type <strong>[[</strong> to link another note inline.</span>
                     </div>
                     <div class="form-field">
                         <label class="field-label">Accent Color</label>
@@ -344,17 +351,22 @@
                         <label class="field-label">Tags <span class="optional-hint">(comma separated)</span></label>
                         <InputText class="field-input" @bind-Value="editNote.Tags" placeholder="e.g. csharp, interviews, ef-core" />
                     </div>
-                    <div class="form-field full-width">
-                        <label class="field-label">Linked Notes</label>
-                        <select class="field-select" multiple size="5" @onchange="OnEditLinksChanged">
-                            @foreach (var n in linkableNotes)
+                    <div class="form-field">
+                        <label class="field-label">Related application <span class="optional-hint">(optional)</span></label>
+                        <InputSelect class="field-select" @bind-Value="editNote.JobApplicationId">
+                            <option value="">None</option>
+                            @foreach (var a in applications)
                             {
-                                <option value="@n.Id" selected="@selectedLinkedNoteIds.Contains(n.Id)">
-                                    @n.Title (@(n.Category?.CategoryName ?? "\u2014"))
-                                </option>
+                                <option value="@a.Id">@a.CompanyName@(string.IsNullOrEmpty(a.JobTitle) ? "" : $" \u2014 {a.JobTitle}")</option>
                             }
-                        </select>
-                        <span class="field-hint">Hold Ctrl / Cmd to select multiple notes.</span>
+                        </InputSelect>
+                    </div>
+                    <div class="form-field">
+                        <label class="field-label">Flashcard</label>
+                        <label class="checkbox-label">
+                            <InputCheckbox @bind-Value="editNote.IsFlashcard" />
+                            <span>Reviewable: title = question, body = answer</span>
+                        </label>
                     </div>
                     <div class="form-field full-width">
                         <div class="form-actions">
@@ -412,8 +424,7 @@
     private bool createNewCategory;
     private string? newCategoryName;
     private Guid? newNoteCategoryId;
-    private List<Note> allNotesForLinking = new();
-    private List<Guid> createLinkedNoteIds = new();
+    private List<JobApplication> applications = new();
 
     // Preview modal state
     private bool showPreviewModal;
@@ -423,8 +434,6 @@
     // Edit modal state
     private bool showEditModal;
     private Note? editNote;
-    private List<Note> linkableNotes = new();
-    private List<Guid> selectedLinkedNoteIds = new();
     private Guid editCategoryId;
 
     // Delete modal state
@@ -434,7 +443,23 @@
     protected override async Task OnInitializedAsync()
     {
         await LoadDataAsync();
+        applications = await ApplicationsService.GetAllAsync();
+
+        // /notes?newForApp={id} → open the create modal pre-linked to that application
+        var query = new Uri(Navigation.Uri).Query;
+        var newForApp = System.Web.HttpUtility.ParseQueryString(query).Get("newForApp");
+        if (int.TryParse(newForApp, out var appId))
+        {
+            OpenCreateModal();
+            newNote.JobApplicationId = appId;
+        }
     }
+
+    /// <summary>Wiki-link autocomplete options, excluding the note being edited.</summary>
+    private IEnumerable<RichTextEditor.LinkOption> LinkOptionsFor(Guid? excludeId) =>
+        notes.Where(n => n.Id != excludeId)
+             .OrderBy(n => n.Title)
+             .Select(n => new RichTextEditor.LinkOption(n.Id, n.Title));
 
     private async Task LoadDataAsync()
     {
@@ -507,26 +532,9 @@
         createNewCategory = false;
         newCategoryName = null;
         newNoteCategoryId = null;
-        createLinkedNoteIds = new();
-        allNotesForLinking = notes.OrderBy(n => n.Title).ToList();
     }
 
     private void CloseCreateModal() => showCreateModal = false;
-
-    private void OnCreateLinksChanged(ChangeEventArgs e)
-    {
-        if (e.Value is string[] values)
-        {
-            createLinkedNoteIds = values
-                .Where(v => Guid.TryParse(v, out _))
-                .Select(Guid.Parse)
-                .ToList();
-        }
-        else
-        {
-            createLinkedNoteIds = new();
-        }
-    }
 
     private async Task CreateNoteAsync()
     {
@@ -571,17 +579,6 @@
         newNote.CreatedDateTime = DateTime.UtcNow;
         await NotesService.CreateAsync(newNote);
 
-        foreach (var targetId in createLinkedNoteIds)
-        {
-            await LinkedNotesService.CreateAsync(new LinkedNote
-            {
-                Id = Guid.NewGuid(),
-                SourceNoteId = newNote.Id,
-                TargetNoteId = targetId,
-                CreatedDateTime = DateTime.UtcNow
-            });
-        }
-
         ToastService.ShowSuccess("Note created.");
         await LoadDataAsync();
         CloseCreateModal();
@@ -609,12 +606,6 @@
         if (editNote == null) return;
 
         editCategoryId = editNote.CategoryId;
-        linkableNotes = (await NotesService.GetAllExceptAsync(editNote.Id)).ToList();
-        var existingLinks = await LinkedNotesService.GetByNoteAsync(editNote.Id);
-        selectedLinkedNoteIds = existingLinks
-            .Select(l => l.SourceNoteId == editNote.Id ? l.TargetNoteId : l.SourceNoteId)
-            .Distinct()
-            .ToList();
 
         showPreviewModal = false;
         showEditModal = true;
@@ -623,21 +614,6 @@
     private void CloseEditModal()
     {
         showEditModal = false;
-    }
-
-    private void OnEditLinksChanged(ChangeEventArgs e)
-    {
-        if (e.Value is string[] values)
-        {
-            selectedLinkedNoteIds = values
-                .Where(v => Guid.TryParse(v, out _))
-                .Select(Guid.Parse)
-                .ToList();
-        }
-        else
-        {
-            selectedLinkedNoteIds = new();
-        }
     }
 
     private async Task SaveEditAsync()
@@ -655,41 +631,9 @@
         }
 
         await NotesService.UpdateAsync(editNote);
-        await SyncLinkedNotesAsync(editNote);
         ToastService.ShowSuccess("Note updated.");
         await LoadDataAsync();
         CloseEditModal();
-    }
-
-    private async Task SyncLinkedNotesAsync(Note note)
-    {
-        var existingLinks = (await LinkedNotesService.GetByNoteAsync(note.Id)).ToList();
-        var desired = selectedLinkedNoteIds.Distinct().ToList();
-
-        foreach (var link in existingLinks)
-        {
-            var otherId = link.SourceNoteId == note.Id ? link.TargetNoteId : link.SourceNoteId;
-            if (!desired.Contains(otherId))
-            {
-                await LinkedNotesService.DeleteAsync(link.Id);
-            }
-        }
-
-        var existingOtherIds = existingLinks.Select(l => l.SourceNoteId == note.Id ? l.TargetNoteId : l.SourceNoteId)
-            .Distinct()
-            .ToHashSet();
-
-        foreach (var id in desired)
-        {
-            if (existingOtherIds.Contains(id)) continue;
-            await LinkedNotesService.CreateAsync(new LinkedNote
-            {
-                Id = Guid.NewGuid(),
-                SourceNoteId = note.Id,
-                TargetNoteId = id,
-                CreatedDateTime = DateTime.UtcNow
-            });
-        }
     }
 
     private Guid EditCategoryId

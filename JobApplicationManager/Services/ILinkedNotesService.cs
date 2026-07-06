@@ -11,5 +11,6 @@ namespace JobApplicationManager.Services
         Task DeleteAsync(Guid id);
         Task<IEnumerable<LinkedNote>> GetByNoteAsync(Guid noteId);
         Task<Dictionary<Guid, int>> GetLinkCountsAsync();
+        Task<List<LinkedNote>> GetAllLinksAsync();
     }
 }

@@ -148,7 +148,10 @@
                     </div>
                     <div class="form-field full-width">
                         <label class="field-label required">Description</label>
-                        <RichTextEditor @ref="editEditor" InitialHtml="@editNote.Description" />
+                        <RichTextEditor @ref="editEditor"
+                                        LinkableNotes="@(linkableNotes.Concat(linkedNotes).Select(n => new RichTextEditor.LinkOption(n.Id, n.Title)))"
+                                        InitialHtml="@editNote.Description" />
+                        <span class="field-hint">Tip: type <strong>[[</strong> to link another note inline.</span>
                     </div>
                     <div class="form-field full-width">
                         <div class="form-actions">
@@ -254,13 +257,20 @@
     private void OpenEditModal()
     {
         if (note == null) return;
+        // Copy every mutable field — UpdateAsync overwrites them all, so a partial
+        // copy here silently wipes color/tags/pin/application on save.
         editNote = new Note
         {
             Id = note.Id,
             Title = note.Title,
             Description = note.Description,
             CategoryId = note.CategoryId,
-            CreatedDateTime = note.CreatedDateTime
+            CreatedDateTime = note.CreatedDateTime,
+            IsPinned = note.IsPinned,
+            Color = note.Color,
+            Tags = note.Tags,
+            JobApplicationId = note.JobApplicationId,
+            IsFlashcard = note.IsFlashcard
         };
         editCategoryId = note.CategoryId;
         showEditModal = true;
