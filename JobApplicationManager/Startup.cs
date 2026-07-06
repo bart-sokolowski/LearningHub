@@ -79,6 +79,7 @@ namespace JobApplicationManager
             services.AddScoped<ILinkedNotesService, LinkedNotesService>();
             services.AddScoped<ToastService>();
             services.AddScoped<INotesPdfService, NotesPdfService>();
+            services.AddHttpClient<IJobImportService, JobImportService>();
         }
 
         public void Configure(WebApplication app)
@@ -174,6 +175,52 @@ namespace JobApplicationManager
                 return Results.File(System.Text.Encoding.UTF8.GetBytes(ics),
                     "text/calendar", $"event-{ev.Id}.ics");
             }).RequireAuthorization();
+
+            // Anonymous iCal subscribe feed: the token is the secret. All of the
+            // user's scheduled events in one VCALENDAR, refreshed by the calendar app.
+            app.MapGet("/calendar/{token}.ics", async (
+                string token,
+                IDbContextFactory<ApplicationDbContext> factory) =>
+            {
+                if (string.IsNullOrWhiteSpace(token) || token.Length < 20) return Results.NotFound();
+
+                await using var db = await factory.CreateDbContextAsync();
+                var feedUser = await db.Users.AsNoTracking()
+                    .FirstOrDefaultAsync(u => u.CalendarToken == token);
+                if (feedUser == null) return Results.NotFound();
+
+                var events = await db.ScheduledEvents.AsNoTracking()
+                    .Include(e => e.JobApplication)
+                    .Where(e => e.JobApplication!.UserId == feedUser.Id)
+                    .OrderBy(e => e.ScheduledFor)
+                    .ToListAsync();
+
+                var lines = new List<string>
+                {
+                    "BEGIN:VCALENDAR",
+                    "VERSION:2.0",
+                    "PRODID:-//JobTracker//EN",
+                    "X-WR-CALNAME:JobTracker",
+                };
+                foreach (var ev in events)
+                {
+                    lines.AddRange(new[]
+                    {
+                        "BEGIN:VEVENT",
+                        $"UID:jobtracker-event-{ev.Id}@jobtracker",
+                        $"DTSTAMP:{DateTime.UtcNow:yyyyMMddTHHmmssZ}",
+                        $"DTSTART:{ev.ScheduledFor:yyyyMMddTHHmmss}",
+                        $"DTEND:{ev.ScheduledFor.AddHours(1):yyyyMMddTHHmmss}",
+                        $"SUMMARY:{$"{ev.EventName} — {ev.JobApplication!.CompanyName}".Replace(",", "\\,")}",
+                        $"LOCATION:{(ev.MeetingUrl ?? ev.Address ?? "").Replace(",", "\\,")}",
+                        "END:VEVENT"
+                    });
+                }
+                lines.Add("END:VCALENDAR");
+
+                return Results.File(System.Text.Encoding.UTF8.GetBytes(string.Join("\r\n", lines)),
+                    "text/calendar", "jobtracker.ics");
+            });
 
             // Anonymous, like the public profile page itself — only exposed for live public profiles.
             app.MapGet("/u/{slug}/vcard", async (

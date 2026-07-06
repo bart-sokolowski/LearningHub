@@ -112,7 +112,10 @@ Custom utility classes in `wwwroot/app.css` using CSS variables (`--primary`, `-
 | `IDocumentsService` | File uploads to `App_Data/uploads/{userId}`, 20 MB cap, extension allowlist |
 | `IBusinessCardService` | QR + printable PDF business card from profile |
 | `IAiService` | Claude API: JD summary, resume extraction, cover letters (`IsConfigured` gate) |
+| `IJobImportService` | Paste JD text / posting URL → heuristic parse pre-fills ApplicationForm (typed HttpClient) |
 | `ToastService` | Event-driven toast notifications |
+
+`Momentum` (static): pure week/streak/milestone math for the dashboard goal ring — unit tested, no DB.
 
 ### SortableJS Interop
 - Timeline reorder: `initTimelineSortable`, re-init via a `sortablePending` flag set whenever the list reloads (fixes the "empty at first render" bug).
@@ -127,7 +130,18 @@ Custom utility classes in `wwwroot/app.css` using CSS variables (`--primary`, `-
 ### Minimal API endpoints (Startup.cs)
 - `POST /account/logout`
 - `GET /documents/download/{id}` (+ `?download=true` for attachment disposition) — auth + ownership checked
-- `GET /events/{id}/ics` — calendar export
+- `GET /events/{id}/ics` — single-event calendar export
+- `GET /calendar/{token}.ics` — anonymous subscribe feed of all events; `CalendarToken` on the user is the secret
+- `GET /u/{slug}/vcard` — anonymous vCard download, only for live public profiles
+
+### Wiki-links & note graph
+- Type `[[` in any `RichTextEditor` to autocomplete-link notes; inserts `<a href="/notes/{guid}">`.
+- `NotesService` parses those hrefs on save and creates `LinkedNote` rows **additively** (never deletes — link removal stays explicit via NoteDetails chips).
+- `/notes/graph` renders Cytoscape (CDN) via `js/notes-graph.js`; `/notes/review` is the flashcard deck (`Note.IsFlashcard`).
+- `/notes?newForApp={appId}` opens the create modal pre-linked to that application.
+
+### Tests
+`JobApplicationManager.Tests` (xUnit): run `dotnet test JobApplicationManager.Tests`. DB tests use in-memory SQLite; a seeded `AspNetUsers` row is required (FK on `UserId`).
 
 ---
 

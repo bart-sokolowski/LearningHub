@@ -185,6 +185,29 @@
                                 <p class="public-warning">Your email and links are visible to anyone with this link. Turn the toggle off to take it down.</p>
                             }
                         </div>
+
+                        <!-- Calendar subscribe feed -->
+                        <div class="public-toggle-box">
+                            <span class="switch-title">Calendar feed</span>
+                            <span class="switch-sub" style="display:block; margin-bottom:0.6rem;">
+                                Subscribe in Google/Apple Calendar — every interview and event stays in sync.
+                            </span>
+                            @if (!string.IsNullOrEmpty(user.CalendarToken))
+                            {
+                                var feedUrl = $"{Nav.BaseUri.TrimEnd('/')}/calendar/{user.CalendarToken}.ics";
+                                <div class="public-link-row">
+                                    <a href="@feedUrl" class="public-link">@feedUrl</a>
+                                    <button type="button" class="btn btn-secondary btn-sm" @onclick="() => CopyFeedUrlAsync(feedUrl)">Copy</button>
+                                </div>
+                                <button type="button" class="btn btn-secondary btn-sm" style="margin-top:0.5rem;" @onclick="RegenerateCalendarTokenAsync">
+                                    Regenerate link
+                                </button>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-secondary" @onclick="RegenerateCalendarTokenAsync">Create feed link</button>
+                            }
+                        </div>
                     </div>
                 </div>
 
@@ -394,6 +417,21 @@
         {
             isExtracting = false;
         }
+    }
+
+    private async Task RegenerateCalendarTokenAsync()
+    {
+        if (user == null) return;
+        // 32 hex chars, URL-safe; regenerating invalidates the old link
+        user.CalendarToken = Guid.NewGuid().ToString("N");
+        await UserManager.UpdateAsync(user);
+        ToastService.ShowSuccess("Calendar feed link ready.");
+    }
+
+    private async Task CopyFeedUrlAsync(string url)
+    {
+        await JS.InvokeVoidAsync("navigator.clipboard.writeText", url);
+        ToastService.ShowSuccess("Link copied.");
     }
 
     private async Task DownloadCardAsync()

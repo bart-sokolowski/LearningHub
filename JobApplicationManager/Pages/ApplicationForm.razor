@@ -6,6 +6,7 @@
 @using JobApplicationManager.Services
 @using Microsoft.AspNetCore.Components.Forms
 @inject IApplicationsService AppService
+@inject IJobImportService JobImport
 @inject NavigationManager Nav
 
 <div class="form-container">
@@ -20,6 +21,32 @@
             </div>
             <div class="header-decoration"></div>
         </div>
+
+        @if (!isEdit)
+        {
+            <!-- Paste importer: JD text or posting URL pre-fills the form -->
+            <div class="import-box">
+                <div class="import-box-header" @onclick="() => showImport = !showImport">
+                    <span>⚡ Import from job posting</span>
+                    <span>@(showImport ? "▲" : "▼")</span>
+                </div>
+                @if (showImport)
+                {
+                    <textarea class="update-textarea" rows="5"
+                              placeholder="Paste the job description text — or just the posting URL — and I'll pre-fill the form..."
+                              @bind="importInput"></textarea>
+                    <div style="display:flex; align-items:center; gap:0.75rem; margin-top:0.6rem;">
+                        <button type="button" class="btn btn-primary" @onclick="RunImportAsync" disabled="@(isImporting || string.IsNullOrWhiteSpace(importInput))">
+                            @(isImporting ? "Importing..." : "Import")
+                        </button>
+                        @if (importMessage != null)
+                        {
+                            <span style="font-size:0.85rem; color:var(--gray-500);">@importMessage</span>
+                        }
+                    </div>
+                }
+            </div>
+        }
 
         <!-- Form -->
         <EditForm  OnValidSubmit="Save" FormName="ApplicationForm" class="application-form" EditContext="editContext">
@@ -238,6 +265,37 @@
     bool isEdit => Id.HasValue;
     bool showValidationErrors = false;
     private EditContext? editContext;
+
+    bool showImport;
+    bool isImporting;
+    string? importInput;
+    string? importMessage;
+
+    async Task RunImportAsync()
+    {
+        if (string.IsNullOrWhiteSpace(importInput)) return;
+        isImporting = true;
+        importMessage = null;
+
+        var parsed = await JobImport.ImportAsync(importInput);
+
+        // Only fill fields the user hasn't typed yet — import never overwrites
+        if (string.IsNullOrEmpty(application.JobTitle)) application.JobTitle = parsed.Title;
+        if (string.IsNullOrEmpty(application.CompanyName)) application.CompanyName = parsed.Company ?? "";
+        if (string.IsNullOrEmpty(application.Location)) application.Location = parsed.Location;
+        if (string.IsNullOrEmpty(application.SalaryBracket)) application.SalaryBracket = parsed.Salary;
+        if (string.IsNullOrEmpty(application.JobPostingUrl)) application.JobPostingUrl = parsed.Url;
+        if (string.IsNullOrEmpty(application.JobDescription)) application.JobDescription = parsed.DescriptionText;
+
+        var found = new[] { parsed.Title, parsed.Company, parsed.Location, parsed.Salary }
+            .Count(v => !string.IsNullOrEmpty(v));
+        importMessage = found > 0
+            ? $"Filled {found} field(s) — check and adjust below."
+            : "Couldn't detect fields automatically — the text was saved as the job description.";
+
+        isImporting = false;
+        editContext = new(application);
+    }
 
     protected override async Task OnInitializedAsync()
     {

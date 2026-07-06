@@ -2380,6 +2380,31 @@ html[data-theme="dark"] body {
     opacity: 0.4;
 }
 
+/* ── Job posting importer (application form) ── */
+.import-box {
+    background: var(--surface);
+    border: 1px dashed var(--gray-300, var(--gray-200));
+    border-radius: var(--radius-lg);
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.5rem;
+}
+
+.import-box-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: var(--primary);
+    user-select: none;
+}
+
+.import-box textarea {
+    margin-top: 0.75rem;
+    width: 100%;
+}
+
 /* ── Momentum (dashboard goal ring + streak) ── */
 .momentum-card {
     display: flex;

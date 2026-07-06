@@ -52,5 +52,9 @@ namespace JobApplicationManager.Models
         // Comma-separated milestone keys already celebrated (first_app, first_response, ...)
         [MaxLength(300)]
         public string? SeenMilestones { get; set; }
+
+        // Secret token for the anonymous /calendar/{token}.ics subscribe feed
+        [MaxLength(64)]
+        public string? CalendarToken { get; set; }
     }
 }
