@@ -46,6 +46,20 @@ namespace JobApplicationManager.Services
             await db.SaveChangesAsync();
         }
 
+        public async Task<Dictionary<Guid, int>> GetLinkCountsAsync()
+        {
+            var userId = await _currentUser.RequireUserIdAsync();
+            await using var db = await _factory.CreateDbContextAsync();
+
+            // One query: every link touching one of the user's notes, counted per note.
+            var pairs = await db.LinkedNotes.AsNoTracking()
+                .Where(l => l.SourceNote!.UserId == userId)
+                .SelectMany(l => new[] { l.SourceNoteId, l.TargetNoteId })
+                .ToListAsync();
+
+            return pairs.GroupBy(id => id).ToDictionary(g => g.Key, g => g.Count());
+        }
+
         public async Task<IEnumerable<LinkedNote>> GetByNoteAsync(Guid noteId)
         {
             await using var db = await _factory.CreateDbContextAsync();

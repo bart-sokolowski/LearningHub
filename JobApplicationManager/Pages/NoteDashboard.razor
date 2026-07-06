@@ -448,12 +448,7 @@
 
     private async Task LoadLinkCountsAsync()
     {
-        linkCounts.Clear();
-        foreach (var note in notes)
-        {
-            var links = await LinkedNotesService.GetByNoteAsync(note.Id);
-            linkCounts[note.Id] = links.Count();
-        }
+        linkCounts = await LinkedNotesService.GetLinkCountsAsync();
     }
 
     private int GetLinkCount(Guid noteId)

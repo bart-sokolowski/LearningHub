@@ -15,12 +15,23 @@ window.initKanban = function (dotNetRef) {
         }
         col._sortable = new Sortable(col, {
             group: 'kanban',
-            animation: 150,
+            sort: false, // order comes from server state; no in-column preview shuffle
+            animation: 0,
             ghostClass: 'kanban-ghost',
             dragClass: 'kanban-dragging',
             chosenClass: 'kanban-chosen',
             forceFallback: true,
+            onMove: function (evt) {
+                // Highlight the destination column instead of shuffling cards
+                document.querySelectorAll('.kanban-drop-target')
+                    .forEach(function (c) { c.classList.remove('kanban-drop-target'); });
+                if (evt.to !== evt.from) {
+                    evt.to.classList.add('kanban-drop-target');
+                }
+            },
             onEnd: function (evt) {
+                document.querySelectorAll('.kanban-drop-target')
+                    .forEach(function (c) { c.classList.remove('kanban-drop-target'); });
                 var id = parseInt(evt.item.dataset.id, 10);
                 var fromStatus = evt.from.dataset.status;
                 var toStatus = evt.to.dataset.status;
