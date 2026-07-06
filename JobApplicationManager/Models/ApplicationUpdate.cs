@@ -8,10 +8,10 @@ namespace JobApplicationManager.Models
 
         public int JobApplicationId { get; set; }
 
-        public JobApplication JobApplication { get; set; }
+        public JobApplication? JobApplication { get; set; }
 
         [Required]
-        public string Note { get; set; }
+        public string Note { get; set; } = "";
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

@@ -1,10 +1,10 @@
 ﻿@page "/"
 @rendermode InteractiveServer
-@using JobApplicationManager.Data
+@attribute [Authorize]
 @using JobApplicationManager.Models
+@using JobApplicationManager.Services
 @using Microsoft.JSInterop
-@using Microsoft.EntityFrameworkCore
-@inject ApplicationDbContext Db
+@inject IApplicationsService AppService
 @inject IJSRuntime JS
 
 
@@ -44,18 +44,46 @@
 
             <div class="stat-card stat-archived">
                 <div class="stat-content">
-                    <div class="stat-label">Archived</div>
-                    <div class="stat-value">@archived</div>
+                    <div class="stat-label">Events This Week</div>
+                    <div class="stat-value">@eventsThisWeek</div>
                 </div>
             </div>
 
-            @* <div class="stat-card stat-success">
+            <div class="stat-card stat-success">
                 <div class="stat-content">
-                    <div class="stat-label">Success Rate</div>
-                    <div class="stat-value">@successRate%</div>
+                    <div class="stat-label">Response Rate</div>
+                    <div class="stat-value">@responseRate%</div>
                 </div>
-            </div> *@
+            </div>
         </div>
+
+        @if (followUpsDue.Any())
+        {
+            <!-- Follow-up reminders -->
+            <div class="events-section" style="margin-top:2rem; border-left:4px solid var(--warning);">
+                <div class="events-header">
+                    <h2 class="card-title" style="margin:0;">Needs Attention</h2>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:0.6rem; margin-top:0.75rem;">
+                    @foreach (var app in followUpsDue)
+                    {
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:1rem; font-size:0.9rem;">
+                            <span>
+                                Follow up with <strong>@app.CompanyName</strong>
+                                @if (!string.IsNullOrEmpty(app.JobTitle))
+                                {
+                                    <span style="color:var(--gray-500);"> (@app.JobTitle)</span>
+                                }
+                                <span style="color:var(--warning); font-weight:600;">
+                                    — @(app.NextFollowUpDate!.Value.Date <= DateTime.Today ? "due now" : app.NextFollowUpDate.Value.ToString("MMM dd"))
+                                </span>
+                            </span>
+                            <a href="/applications/@app.Id" style="color:var(--primary); text-decoration:none; white-space:nowrap;">View →</a>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
 
         <!-- Upcoming Events -->
         <div class="events-section" style="margin-top:2rem;">
@@ -167,33 +195,48 @@
     int open = 0;
     int archived = 0;
     int successRate = 0;
+    int eventsThisWeek = 0;
+    int responseRate = 0;
     bool chartsRendered = false;
+    List<JobApplication> allApplications = new();
     List<JobApplication> recent = new();
+    List<JobApplication> followUpsDue = new();
     List<ScheduledEvent> upcomingEvents = new();
-    
+
     protected override async Task OnInitializedAsync()
     {
         loading = true;
-        
-        total = await Db.JobApplications.CountAsync();
-        open = await Db.JobApplications.Where(j => j.Status != ApplicationStatus.Archived).CountAsync();
-        archived = await Db.JobApplications.Where(j => j.Status == ApplicationStatus.Archived).CountAsync();
-        
-        var accepted = await Db.JobApplications.Where(j => j.Status == ApplicationStatus.Accepted || j.Status == ApplicationStatus.OfferReceived).CountAsync();
+
+        allApplications = await AppService.GetAllAsync();
+
+        total = allApplications.Count;
+        open = allApplications.Count(j => j.Status != ApplicationStatus.Archived);
+        archived = allApplications.Count(j => j.Status == ApplicationStatus.Archived);
+
+        var accepted = allApplications.Count(j => j.Status == ApplicationStatus.Accepted || j.Status == ApplicationStatus.OfferReceived);
         successRate = total > 0 ? (int)Math.Round((double)accepted / total * 100) : 0;
-        
-        recent = await Db.JobApplications
+
+        recent = allApplications
+            .Where(a => a.Status != ApplicationStatus.Archived && a.Status != ApplicationStatus.Rejected)
             .OrderByDescending(j => j.AppliedDate)
             .Take(3)
-            .Where(a => a.Status != ApplicationStatus.Archived && a.Status != ApplicationStatus.Rejected)
-            .ToListAsync();
+            .ToList();
 
-        var now = DateTime.Now;
-        upcomingEvents = await Db.ScheduledEvents
-            .Include(e => e.JobApplication)
-            .Where(e => e.ScheduledFor > now)
-            .OrderBy(e => e.ScheduledFor)
-            .ToListAsync();
+        upcomingEvents = await AppService.GetUpcomingEventsAsync();
+        eventsThisWeek = upcomingEvents.Count(e => e.ScheduledFor <= DateTime.Now.AddDays(7));
+
+        var responded = allApplications.Count(j => j.Status != ApplicationStatus.Created
+            && j.Status != ApplicationStatus.Archived);
+        responseRate = total > 0 ? (int)Math.Round((double)responded / total * 100) : 0;
+
+        followUpsDue = allApplications
+            .Where(a => a.NextFollowUpDate.HasValue
+                && a.NextFollowUpDate.Value.Date <= DateTime.Today.AddDays(3)
+                && a.Status != ApplicationStatus.Rejected
+                && a.Status != ApplicationStatus.Archived
+                && a.Status != ApplicationStatus.Accepted)
+            .OrderBy(a => a.NextFollowUpDate)
+            .ToList();
 
         loading = false;
     }
@@ -209,9 +252,7 @@
 
     private async Task RenderCharts()
     {
-        // Get status distribution - fetch data first, then group in memory
-        var allApplications = await Db.JobApplications.ToListAsync();
-
+        // Get status distribution - group the already-loaded list in memory
         var statusCounts = allApplications
             .GroupBy(j => j.Status)
             .Select(g => new { Status = g.Key.ToString(), Count = g.Count() })

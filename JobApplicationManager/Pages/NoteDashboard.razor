@@ -1,5 +1,6 @@
 @page "/notes"
 @rendermode InteractiveServer
+@attribute [Authorize]
 @using JobApplicationManager.Components.Shared
 @using JobApplicationManager.Models.LearningHub
 @using JobApplicationManager.Services
@@ -110,7 +111,8 @@
                               OnPreview="OpenPreviewModal"
                               OnEdit="OpenEditModal"
                               OnDelete="OpenDeleteModal"
-                              OnOpen="OpenDetails" />
+                              OnOpen="OpenDetails"
+                              OnTogglePin="TogglePinAsync" />
                 }
             </div>
         }
@@ -187,7 +189,23 @@
                     </div>
                     <div class="form-field full-width">
                         <label class="field-label required">Description</label>
-                        <InputTextArea class="field-input" rows="4" @bind-Value="newNote.Description" />
+                        <RichTextEditor @ref="createEditor" Placeholder="Write your note — headings, lists, colors and code are supported..." />
+                    </div>
+                    <div class="form-field">
+                        <label class="field-label">Accent Color</label>
+                        <div class="color-picker-row">
+                            @foreach (var c in noteColors)
+                            {
+                                <button type="button"
+                                        class="color-swatch color-swatch-@c @(newNote.Color == c ? "selected" : "")"
+                                        title="@c"
+                                        @onclick="() => newNote.Color = (newNote.Color == c ? null : c)"></button>
+                            }
+                        </div>
+                    </div>
+                    <div class="form-field">
+                        <label class="field-label">Tags <span class="optional-hint">(comma separated)</span></label>
+                        <InputText class="field-input" @bind-Value="newNote.Tags" placeholder="e.g. csharp, interviews, ef-core" />
                     </div>
                     <div class="form-field full-width">
                         <label class="field-label">Link to existing notes</label>
@@ -242,11 +260,11 @@
                     <span class="preview-date">@previewNote.CreatedDateTime.ToLocalTime().ToString("f")</span>
                 </div>
 
-                @if (!string.IsNullOrWhiteSpace(previewNote.Description))
+                @if (!HtmlText.IsEmpty(previewNote.Description))
                 {
                     <div class="preview-section">
                         <h6 class="preview-section-title">Description</h6>
-                        <div class="preview-notes">@previewNote.Description</div>
+                        <div class="preview-notes rich-content">@((MarkupString)previewNote.Description)</div>
                     </div>
                 }
 
@@ -308,7 +326,23 @@
                     </div>
                     <div class="form-field full-width">
                         <label class="field-label required">Description</label>
-                        <InputTextArea class="field-input" rows="4" @bind-Value="editNote.Description" />
+                        <RichTextEditor @ref="editEditor" InitialHtml="@editNote.Description" />
+                    </div>
+                    <div class="form-field">
+                        <label class="field-label">Accent Color</label>
+                        <div class="color-picker-row">
+                            @foreach (var c in noteColors)
+                            {
+                                <button type="button"
+                                        class="color-swatch color-swatch-@c @(editNote.Color == c ? "selected" : "")"
+                                        title="@c"
+                                        @onclick="() => editNote.Color = (editNote.Color == c ? null : c)"></button>
+                            }
+                        </div>
+                    </div>
+                    <div class="form-field">
+                        <label class="field-label">Tags <span class="optional-hint">(comma separated)</span></label>
+                        <InputText class="field-input" @bind-Value="editNote.Tags" placeholder="e.g. csharp, interviews, ef-core" />
                     </div>
                     <div class="form-field full-width">
                         <label class="field-label">Linked Notes</label>
@@ -357,6 +391,8 @@
 }
 
 @code {
+    private static readonly string[] noteColors = { "blue", "green", "amber", "rose", "violet" };
+
     private List<Note> notes = new();
     private List<Note> filteredNotes = new();
     private List<Category> categories = new();
@@ -371,6 +407,8 @@
     // Create modal state
     private bool showCreateModal;
     private Note newNote = new();
+    private RichTextEditor? createEditor;
+    private RichTextEditor? editEditor;
     private bool createNewCategory;
     private string? newCategoryName;
     private Guid? newNoteCategoryId;
@@ -434,7 +472,7 @@
         if (!string.IsNullOrWhiteSpace(searchQuery))
         {
             q = q.Where(n => n.Title.Contains(searchQuery, StringComparison.OrdinalIgnoreCase)
-                             || n.Description.Contains(searchQuery, StringComparison.OrdinalIgnoreCase));
+                             || HtmlText.ToPlainText(n.Description).Contains(searchQuery, StringComparison.OrdinalIgnoreCase));
         }
         if (selectedCategoryId.HasValue)
         {
@@ -447,7 +485,8 @@
             "za" => q.OrderByDescending(n => n.Title),
             _ => q.OrderByDescending(n => n.CreatedDateTime)
         };
-        filteredNotes = q.ToList();
+        // Pinned notes always float to the top
+        filteredNotes = q.OrderByDescending(n => n.IsPinned).ToList();
     }
 
     private void ClearSearch()
@@ -496,6 +535,16 @@
 
     private async Task CreateNoteAsync()
     {
+        if (createEditor != null)
+        {
+            newNote.Description = await createEditor.GetHtmlAsync();
+        }
+        if (HtmlText.IsEmpty(newNote.Description))
+        {
+            ToastService.ShowError("Please write a description.");
+            return;
+        }
+
         if (createNewCategory)
         {
             if (string.IsNullOrWhiteSpace(newCategoryName))
@@ -600,6 +649,16 @@
     {
         if (editNote == null) return;
 
+        if (editEditor != null)
+        {
+            editNote.Description = await editEditor.GetHtmlAsync();
+        }
+        if (HtmlText.IsEmpty(editNote.Description))
+        {
+            ToastService.ShowError("Please write a description.");
+            return;
+        }
+
         await NotesService.UpdateAsync(editNote);
         await SyncLinkedNotesAsync(editNote);
         ToastService.ShowSuccess("Note updated.");
@@ -696,6 +755,15 @@
         {
             isGeneratingPdf = false;
         }
+    }
+
+    // ── Pin ──
+
+    private async Task TogglePinAsync(Note note)
+    {
+        await NotesService.TogglePinAsync(note.Id);
+        note.IsPinned = !note.IsPinned;
+        ApplyFilterSort();
     }
 
     // ── Navigation ──

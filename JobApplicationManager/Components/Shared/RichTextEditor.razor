@@ -1,0 +1,41 @@
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div class="rich-editor-shell">
+    <div id="@editorId"></div>
+</div>
+
+@code {
+    [Parameter] public string InitialHtml { get; set; } = "";
+    [Parameter] public string Placeholder { get; set; } = "Write something...";
+
+    private readonly string editorId = $"rte-{Guid.NewGuid():N}";
+    private bool initialized;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !initialized)
+        {
+            initialized = true;
+            await JS.InvokeVoidAsync("initRichEditor", editorId, InitialHtml, Placeholder);
+        }
+    }
+
+    public async Task<string> GetHtmlAsync()
+    {
+        return await JS.InvokeAsync<string>("getRichEditorHtml", editorId);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("disposeRichEditor", editorId);
+        }
+        catch
+        {
+            // Circuit may already be gone
+        }
+    }
+}

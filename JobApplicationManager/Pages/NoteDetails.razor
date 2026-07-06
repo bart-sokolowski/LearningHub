@@ -1,6 +1,8 @@
 @page "/notes/{Id:guid}"
 @rendermode InteractiveServer
+@attribute [Authorize]
 
+@using JobApplicationManager.Components.Shared
 @using JobApplicationManager.Models.LearningHub
 @using JobApplicationManager.Services
 @using Microsoft.AspNetCore.Components.Forms
@@ -54,7 +56,7 @@
                     <!-- Left Column: Note Details -->
                     <div class="details-card">
                         <h2 class="card-title">Description</h2>
-                        <div class="note-description">@note.Description</div>
+                        <div class="note-description rich-content">@((MarkupString)note.Description)</div>
                     </div>
 
                     <!-- Right Column: Add Connection -->
@@ -146,7 +148,7 @@
                     </div>
                     <div class="form-field full-width">
                         <label class="field-label required">Description</label>
-                        <InputTextArea class="field-input" rows="4" @bind-Value="editNote.Description" />
+                        <RichTextEditor @ref="editEditor" InitialHtml="@editNote.Description" />
                     </div>
                     <div class="form-field full-width">
                         <div class="form-actions">
@@ -194,6 +196,7 @@
     private bool showEditModal;
     private Note? editNote;
     private Guid editCategoryId;
+    private RichTextEditor? editEditor;
 
     private bool showDeleteModal;
 
@@ -268,6 +271,17 @@
     private async Task SaveEditAsync()
     {
         if (editNote == null) return;
+
+        if (editEditor != null)
+        {
+            editNote.Description = await editEditor.GetHtmlAsync();
+        }
+        if (HtmlText.IsEmpty(editNote.Description))
+        {
+            ToastService.ShowError("Please write a description.");
+            return;
+        }
+
         editNote.CategoryId = editCategoryId;
         await NotesService.UpdateAsync(editNote);
         ToastService.ShowSuccess("Note updated.");

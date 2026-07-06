@@ -1,0 +1,140 @@
+@page "/board"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@using JobApplicationManager.Models
+@using JobApplicationManager.Services
+@using Microsoft.JSInterop
+@inject IApplicationsService AppService
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div class="board-page">
+    <div class="page-header">
+        <div class="header-content">
+            <h1 class="page-title">Pipeline Board</h1>
+            <p class="page-subtitle">Drag applications between stages to update their status</p>
+        </div>
+        <a href="/applications" class="btn btn-secondary">List View</a>
+    </div>
+
+            @if (loading)
+            {
+                <div class="loading-state">
+                    <div class="spinner"></div>
+                    <p>Loading your pipeline...</p>
+                </div>
+            }
+            else
+            {
+                <div class="kanban-board">
+                    @foreach (var column in columns)
+                    {
+                        var apps = grouped.TryGetValue(column.Status, out var list) ? list : new List<JobApplication>();
+                        <div class="kanban-column">
+                            <div class="kanban-column-header kanban-accent-@GetStatusClass(column.Status)">
+                                <span class="kanban-column-title">@column.Title</span>
+                                <span class="kanban-column-count">@apps.Count</span>
+                            </div>
+                            <div class="kanban-column-body" data-status="@((int)column.Status)">
+                                @foreach (var app in apps)
+                                {
+                                    <div class="kanban-card" data-id="@app.Id" @key="app.Id">
+                                        <div class="kanban-card-company">@app.CompanyName</div>
+                                        @if (!string.IsNullOrEmpty(app.JobTitle))
+                                        {
+                                            <div style="font-size:0.78rem; color:var(--gray-500); margin:-0.2rem 0 0.35rem;">@app.JobTitle</div>
+                                        }
+                                        <div class="kanban-card-meta">
+                                            <span>@app.AppliedDate.ToString("MMM dd")</span>
+                                            @if (app.WorkMode.HasValue)
+                                            {
+                                                <span class="kanban-chip">@app.WorkMode</span>
+                                            }
+                                        </div>
+                                        @if (!string.IsNullOrEmpty(app.SalaryBracket))
+                                        {
+                                            <div class="kanban-card-salary">@app.SalaryBracket</div>
+                                        }
+                                        <a class="kanban-card-link" href="/applications/@app.Id">Open →</a>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+</div>
+
+@code {
+    bool loading = true;
+    List<JobApplication> applications = new();
+    Dictionary<ApplicationStatus, List<JobApplication>> grouped = new();
+    DotNetObjectReference<Board>? dotNetRef;
+    bool boardRenderPending;
+
+    static readonly (ApplicationStatus Status, string Title)[] columns = new[]
+    {
+        (ApplicationStatus.Created, "Applied"),
+        (ApplicationStatus.ResponseReceived, "Response"),
+        (ApplicationStatus.InterviewScheduled, "Interview"),
+        (ApplicationStatus.OfferReceived, "Offer"),
+        (ApplicationStatus.Accepted, "Accepted"),
+        (ApplicationStatus.Rejected, "Rejected")
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadBoard();
+        loading = false;
+    }
+
+    async Task LoadBoard()
+    {
+        applications = await AppService.GetAllAsync();
+        grouped = applications
+            .Where(a => a.Status != ApplicationStatus.Archived)
+            .GroupBy(a => a.Status)
+            .ToDictionary(g => g.Key, g => g.ToList());
+        boardRenderPending = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            dotNetRef = DotNetObjectReference.Create(this);
+        }
+
+        if (boardRenderPending && !loading && dotNetRef != null)
+        {
+            boardRenderPending = false;
+            await JS.InvokeVoidAsync("initKanban", dotNetRef);
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnCardMoved(int applicationId, int newStatus)
+    {
+        await AppService.UpdateStatusAsync(applicationId, (ApplicationStatus)newStatus);
+        await LoadBoard();
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("disposeKanban");
+        }
+        catch
+        {
+            // Circuit may already be gone
+        }
+        dotNetRef?.Dispose();
+    }
+
+    string GetStatusClass(ApplicationStatus status)
+    {
+        return char.ToLower(status.ToString()[0]) + status.ToString().Substring(1);
+    }
+}

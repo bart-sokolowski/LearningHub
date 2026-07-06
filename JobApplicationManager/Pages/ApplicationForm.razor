@@ -1,10 +1,11 @@
 ﻿@page "/applications/new"
 @page "/applications/edit/{Id:int}"
 @rendermode InteractiveServer
-@using JobApplicationManager.Data
+@attribute [Authorize]
 @using JobApplicationManager.Models
+@using JobApplicationManager.Services
 @using Microsoft.AspNetCore.Components.Forms
-@inject ApplicationDbContext Db
+@inject IApplicationsService AppService
 @inject NavigationManager Nav
 
 <div class="form-container">
@@ -42,12 +43,19 @@
                 </h2>
                 
                 <div class="form-grid">
-                    <div class="form-field full-width">
+                    <div class="form-field">
                         <label class="field-label required">Company Name</label>
-                        <InputText @bind-Value="application.CompanyName" 
-                                   class="field-input" 
+                        <InputText @bind-Value="application.CompanyName"
+                                   class="field-input"
                                    placeholder="e.g., Google, Microsoft, Startup Inc." />
                         <ValidationMessage For="@(() => application.CompanyName)" class="field-error" />
+                    </div>
+
+                    <div class="form-field">
+                        <label class="field-label">Job Title</label>
+                        <InputText @bind-Value="application.JobTitle"
+                                   class="field-input"
+                                   placeholder="e.g., Senior .NET Developer" />
                     </div>
 
                     <div class="form-field">
@@ -59,11 +67,32 @@
                     </div>
 
                     <div class="form-field">
+                        <label class="field-label">Location</label>
+                        <InputText @bind-Value="application.Location"
+                                   class="field-input"
+                                   placeholder="e.g., London / Remote (UK)" />
+                    </div>
+
+                    <div class="form-field">
                         <label class="field-label">Hiring Manager</label>
                         <InputText @bind-Value="application.HiringManager"
                                    class="field-input"
                                    placeholder="Jane Smith" />
                         <ValidationMessage For="@(() => application.HiringManager)" class="field-error" />
+                    </div>
+
+                    <div class="form-field">
+                        <label class="field-label">Contact Email</label>
+                        <InputText @bind-Value="application.ContactEmail"
+                                   class="field-input"
+                                   placeholder="recruiter@company.com" />
+                    </div>
+
+                    <div class="form-field">
+                        <label class="field-label">Contact Phone</label>
+                        <InputText @bind-Value="application.ContactPhone"
+                                   class="field-input"
+                                   placeholder="+44 ..." />
                     </div>
                 </div>
             </div>
@@ -125,6 +154,49 @@
                             <span class="select-arrow">▼</span>
                         </div>
                     </div>
+
+                    <div class="form-field">
+                        <label class="field-label">Priority</label>
+                        <div class="select-wrapper">
+                            <InputSelect @bind-Value="application.Priority" class="field-select">
+                                <option value="">Not set</option>
+                                @foreach (var p in Enum.GetValues(typeof(ApplicationPriority)).Cast<ApplicationPriority>())
+                                {
+                                    <option value="@p">@p</option>
+                                }
+                            </InputSelect>
+                            <span class="select-arrow">▼</span>
+                        </div>
+                    </div>
+
+                    <div class="form-field">
+                        <label class="field-label">Next Follow-up Date</label>
+                        <InputDate @bind-Value="application.NextFollowUpDate" class="field-input" />
+                    </div>
+
+                    <div class="form-field full-width">
+                        <label class="field-label">Job Posting URL</label>
+                        <InputText @bind-Value="application.JobPostingUrl"
+                                   class="field-input"
+                                   placeholder="https://linkedin.com/jobs/..." />
+                    </div>
+                </div>
+            </div>
+
+            <!-- Job Description Section -->
+            <div class="form-section">
+                <h2 class="section-title">
+                    Job Description
+                </h2>
+
+                <div class="form-field full-width">
+                    <label class="field-label">
+                        Full Job Description <span class="optional-hint">(paste it here — powers the AI summary later)</span>
+                    </label>
+                    <InputTextArea @bind-Value="application.JobDescription"
+                                   class="field-input"
+                                   rows="8"
+                                   placeholder="Paste the full job description text..." />
                 </div>
             </div>
 
@@ -171,7 +243,7 @@
     {
         if (isEdit && Id.HasValue)
         {
-            var dbApp = await Db.JobApplications.FindAsync(Id.Value);
+            var dbApp = await AppService.GetAsync(Id.Value);
             if (dbApp != null)
             {
                 application = dbApp;
@@ -195,15 +267,13 @@
 
         if (!isEdit)
         {
-            application.CreatedAt = DateTime.UtcNow;
-            Db.JobApplications.Add(application);
+            await AppService.CreateAsync(application);
         }
         else
         {
-            Db.JobApplications.Update(application);
+            await AppService.UpdateAsync(application);
         }
 
-        await Db.SaveChangesAsync();
         Nav.NavigateTo("/applications");
     }
     

@@ -1,10 +1,11 @@
 using JobApplicationManager.Models;
 using JobApplicationManager.Models.LearningHub;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace JobApplicationManager.Data
 {
-    public class ApplicationDbContext : DbContext
+    public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     {
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options)
         {
@@ -16,6 +17,7 @@ namespace JobApplicationManager.Data
         public DbSet<Note> Notes => Set<Note>();
         public DbSet<Category> Categories => Set<Category>();
         public DbSet<LinkedNote> LinkedNotes => Set<LinkedNote>();
+        public DbSet<StoredDocument> Documents => Set<StoredDocument>();
 
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -26,6 +28,11 @@ namespace JobApplicationManager.Data
             modelBuilder.Entity<JobApplication>(entity =>
             {
                 entity.HasKey(j => j.Id);
+                entity.HasOne(j => j.User)
+                    .WithMany()
+                    .HasForeignKey(j => j.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                entity.HasIndex(j => j.UserId);
                 entity.Property(j => j.CompanyName).IsRequired();
                 entity.Property(j => j.AppliedDate).IsRequired();
                 entity.Property(j => j.CreatedAt).IsRequired();
@@ -56,10 +63,31 @@ namespace JobApplicationManager.Data
                 entity.Property(e => e.CreatedAt).IsRequired();
             });
 
+            modelBuilder.Entity<StoredDocument>(entity =>
+            {
+                entity.HasKey(d => d.Id);
+                entity.HasOne(d => d.User)
+                    .WithMany()
+                    .HasForeignKey(d => d.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                entity.HasIndex(d => d.UserId);
+                entity.HasOne(d => d.JobApplication)
+                    .WithMany()
+                    .HasForeignKey(d => d.JobApplicationId)
+                    .OnDelete(DeleteBehavior.SetNull);
+                entity.Property(d => d.FileName).IsRequired().HasMaxLength(260);
+                entity.Property(d => d.StoredFileName).IsRequired().HasMaxLength(100);
+            });
+
             // Notes / Learning Hub entities
             modelBuilder.Entity<Category>(entity =>
             {
                 entity.HasKey(c => c.Id);
+                entity.HasOne<ApplicationUser>()
+                    .WithMany()
+                    .HasForeignKey(c => c.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                entity.HasIndex(c => c.UserId);
                 entity.Property(c => c.CategoryName).HasMaxLength(150).IsRequired();
                 entity.Property(c => c.CreatedDateTime).IsRequired();
             });
@@ -67,6 +95,17 @@ namespace JobApplicationManager.Data
             modelBuilder.Entity<Note>(entity =>
             {
                 entity.HasKey(n => n.Id);
+                // No cascade from user here: note cleanup goes through the
+                // category cascade / notes service to respect link FKs
+                entity.HasOne<ApplicationUser>()
+                    .WithMany()
+                    .HasForeignKey(n => n.UserId)
+                    .OnDelete(DeleteBehavior.NoAction);
+                entity.HasIndex(n => n.UserId);
+                entity.HasOne<JobApplication>()
+                    .WithMany()
+                    .HasForeignKey(n => n.JobApplicationId)
+                    .OnDelete(DeleteBehavior.SetNull);
                 entity.Property(n => n.Title).HasMaxLength(200).IsRequired();
                 entity.Property(n => n.Description).IsRequired();
                 entity.Property(n => n.CreatedDateTime).IsRequired();

@@ -107,7 +107,7 @@ namespace JobApplicationManager.Services
                                         });
                                         if (!string.IsNullOrWhiteSpace(note.Description))
                                         {
-                                            linked.Item().PaddingTop(4).Text(note.Description).FontSize(10).FontColor(Colors.Grey.Darken2).LineHeight(1.5f);
+                                            linked.Item().PaddingTop(4).Text(HtmlText.ToPlainText(note.Description)).FontSize(10).FontColor(Colors.Grey.Darken2).LineHeight(1.5f);
                                         }
                                     });
                                 }
@@ -126,7 +126,7 @@ namespace JobApplicationManager.Services
                                     });
                                     if (!string.IsNullOrWhiteSpace(note.Description))
                                     {
-                                        noteCol.Item().PaddingTop(4).Text(note.Description).FontSize(11).FontColor(Colors.Grey.Darken2).LineHeight(1.5f);
+                                        noteCol.Item().PaddingTop(4).Text(HtmlText.ToPlainText(note.Description)).FontSize(11).FontColor(Colors.Grey.Darken2).LineHeight(1.5f);
                                     }
                                 }
                             });

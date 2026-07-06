@@ -1,0 +1,143 @@
+@page "/u/{Slug}"
+@layout PublicLayout
+@attribute [AllowAnonymous]
+@using JobApplicationManager.Components.Layout
+@using JobApplicationManager.Data
+@using JobApplicationManager.Models
+@using Microsoft.EntityFrameworkCore
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+
+@if (user == null)
+{
+    <div class="public-card public-unavailable">
+        <div class="public-unavailable-icon">🔒</div>
+        <h1>Profile not available</h1>
+        <p>This profile doesn't exist or has been set to private.</p>
+    </div>
+}
+else
+{
+    <div class="public-card">
+        <div class="public-hero">
+            <div class="public-avatar">@Initials(user.DisplayName ?? user.Email)</div>
+            <h1 class="public-name">@(user.DisplayName ?? "Anonymous")</h1>
+            @if (!string.IsNullOrEmpty(user.Headline))
+            {
+                <p class="public-headline">@user.Headline</p>
+            }
+            @if (!string.IsNullOrEmpty(user.Location))
+            {
+                <p class="public-location">@user.Location</p>
+            }
+        </div>
+
+        @if (!string.IsNullOrEmpty(user.Summary))
+        {
+            <section class="public-section">
+                <h2 class="public-section-title">About</h2>
+                <p class="public-summary">@user.Summary</p>
+            </section>
+        }
+
+        @if (skills.Any())
+        {
+            <section class="public-section">
+                <h2 class="public-section-title">Skills</h2>
+                <div class="public-skills">
+                    @foreach (var skill in skills)
+                    {
+                        <span class="public-skill">@skill</span>
+                    }
+                </div>
+            </section>
+        }
+
+        @foreach (var sec in resumeSections)
+        {
+            <section class="public-section">
+                <h2 class="public-section-title">@sec.Title</h2>
+                <p class="public-summary">@sec.Content</p>
+            </section>
+        }
+
+        @if (HasContact)
+        {
+            <section class="public-section">
+                <h2 class="public-section-title">Get in touch</h2>
+                <div class="public-links">
+                    @if (!string.IsNullOrEmpty(user.Email))
+                    {
+                        <a class="public-link-chip" href="mailto:@user.Email">✉️ @user.Email</a>
+                    }
+                    @if (!string.IsNullOrEmpty(user.LinkedInUrl))
+                    {
+                        <a class="public-link-chip" href="@user.LinkedInUrl" target="_blank" rel="noopener">in LinkedIn</a>
+                    }
+                    @if (!string.IsNullOrEmpty(user.GitHubUrl))
+                    {
+                        <a class="public-link-chip" href="@user.GitHubUrl" target="_blank" rel="noopener">⌥ GitHub</a>
+                    }
+                    @if (!string.IsNullOrEmpty(user.PortfolioUrl))
+                    {
+                        <a class="public-link-chip" href="@user.PortfolioUrl" target="_blank" rel="noopener">🌐 Portfolio</a>
+                    }
+                </div>
+            </section>
+        }
+
+        <div class="public-footer">Made with JobTracker</div>
+    </div>
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = "";
+
+    private ApplicationUser? user;
+    private List<string> skills = new();
+    private List<ResumeSection> resumeSections = new();
+
+    private bool HasContact =>
+        !string.IsNullOrEmpty(user?.Email) || !string.IsNullOrEmpty(user?.LinkedInUrl)
+        || !string.IsNullOrEmpty(user?.GitHubUrl) || !string.IsNullOrEmpty(user?.PortfolioUrl);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        user = await db.Users.AsNoTracking()
+            .FirstOrDefaultAsync(u => u.PublicSlug == Slug && u.IsPublicProfile);
+
+        if (user == null)
+        {
+            // Render the branded "unavailable" card (below) instead of the app's
+            // generic 404 chrome — this page is seen by anonymous QR visitors.
+            return;
+        }
+
+        skills = (user.Skills ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToList();
+
+        if (!string.IsNullOrWhiteSpace(user.CustomSectionsJson))
+        {
+            try
+            {
+                resumeSections = System.Text.Json.JsonSerializer
+                    .Deserialize<List<ResumeSection>>(user.CustomSectionsJson) ?? new();
+            }
+            catch { resumeSections = new(); }
+
+            // Only show sections that actually have a heading.
+            resumeSections = resumeSections
+                .Where(s => !string.IsNullOrWhiteSpace(s.Title))
+                .ToList();
+        }
+    }
+
+    private static string Initials(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "?";
+        var parts = name.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length >= 2) return $"{char.ToUpper(parts[0][0])}{char.ToUpper(parts[1][0])}";
+        return char.ToUpper(name[0]).ToString();
+    }
+}

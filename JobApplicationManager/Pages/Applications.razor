@@ -1,8 +1,9 @@
 ﻿@page "/applications"
 @rendermode InteractiveServer
-@using JobApplicationManager.Data
+@attribute [Authorize]
 @using JobApplicationManager.Models
-@inject ApplicationDbContext Db
+@using JobApplicationManager.Services
+@inject IApplicationsService AppService
 
 <div class="form-container">
     <div class="form-wrapper">
@@ -93,7 +94,13 @@
                 {
                     <div class="application-card status-@GetStatusClass(app.Status)">
                         <div class="card-header">
-                            <h3 class="company-name">@app.CompanyName</h3>
+                            <div>
+                                <h3 class="company-name">@app.CompanyName</h3>
+                                @if (!string.IsNullOrEmpty(app.JobTitle))
+                                {
+                                    <div style="font-size:0.8rem; color:var(--gray-500); margin-top:0.15rem;">@app.JobTitle</div>
+                                }
+                            </div>
                             <span class="status-badge status-@GetStatusClass(app.Status)">
                                 @GetStatusDisplay(app.Status)
                             </span>
@@ -267,7 +274,7 @@
     protected override async Task OnInitializedAsync()
     {
         loading = true;
-        applications = await Db.JobApplications.OrderByDescending(j => j.AppliedDate).ToListAsync();
+        applications = await AppService.GetAllAsync();
         ApplyFilters();
         loading = false;
     }
@@ -280,7 +287,8 @@
         if (!string.IsNullOrWhiteSpace(searchQuery))
         {
             filteredApplications = filteredApplications
-                .Where(a => a.CompanyName.Contains(searchQuery, StringComparison.OrdinalIgnoreCase))
+                .Where(a => a.CompanyName.Contains(searchQuery, StringComparison.OrdinalIgnoreCase)
+                    || (a.JobTitle?.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ?? false))
                 .ToList();
         }
 

@@ -1,3 +1,4 @@
+using Ganss.Xss;
 using JobApplicationManager.Data;
 using JobApplicationManager.Models.LearningHub;
 using Microsoft.EntityFrameworkCore;
@@ -10,39 +11,76 @@ namespace JobApplicationManager.Services
 {
     public class NotesService : INotesService
     {
-        private readonly ApplicationDbContext _db;
+        private static readonly HtmlSanitizer Sanitizer = CreateSanitizer();
 
-        public NotesService(ApplicationDbContext db)
+        private readonly IDbContextFactory<ApplicationDbContext> _factory;
+        private readonly ICurrentUserService _currentUser;
+
+        public NotesService(IDbContextFactory<ApplicationDbContext> factory, ICurrentUserService currentUser)
         {
-            _db = db;
+            _factory = factory;
+            _currentUser = currentUser;
+        }
+
+        private static HtmlSanitizer CreateSanitizer()
+        {
+            var sanitizer = new HtmlSanitizer();
+            // Quill uses inline color/background styling and checklists
+            sanitizer.AllowedAttributes.Add("class");
+            sanitizer.AllowedAttributes.Add("data-list");
+            sanitizer.AllowedCssProperties.Add("color");
+            sanitizer.AllowedCssProperties.Add("background-color");
+            return sanitizer;
         }
 
         public async Task<Note> CreateAsync(Note note)
         {
-            _db.Notes.Add(note);
-            await _db.SaveChangesAsync();
+            note.UserId = await _currentUser.RequireUserIdAsync();
+            note.Description = Sanitizer.Sanitize(note.Description ?? "");
+
+            await using var db = await _factory.CreateDbContextAsync();
+            db.Notes.Add(note);
+            await db.SaveChangesAsync();
             return note;
+        }
+
+        public async Task TogglePinAsync(Guid id)
+        {
+            var userId = await _currentUser.RequireUserIdAsync();
+            await using var db = await _factory.CreateDbContextAsync();
+            var note = await db.Notes.FirstOrDefaultAsync(n => n.Id == id && n.UserId == userId);
+            if (note == null) return;
+            note.IsPinned = !note.IsPinned;
+            await db.SaveChangesAsync();
         }
 
         public async Task DeleteAsync(Guid id)
         {
-            // Remove links where this note is the target (NoAction FK side)
-            var targetLinks = await _db.LinkedNotes
-                .Where(l => l.TargetNoteId == id)
-                .ToListAsync();
-            _db.LinkedNotes.RemoveRange(targetLinks);
+            var userId = await _currentUser.RequireUserIdAsync();
+            await using var db = await _factory.CreateDbContextAsync();
 
-            var note = await _db.Notes.FindAsync(id);
+            var note = await db.Notes.FirstOrDefaultAsync(n => n.Id == id && n.UserId == userId);
             if (note == null) return;
 
+            // Remove links where this note is the target (NoAction FK side)
+            var targetLinks = await db.LinkedNotes
+                .Where(l => l.TargetNoteId == id)
+                .ToListAsync();
+            db.LinkedNotes.RemoveRange(targetLinks);
+
             // Source-side links are cascade-deleted automatically
-            _db.Notes.Remove(note);
-            await _db.SaveChangesAsync();
+            db.Notes.Remove(note);
+            await db.SaveChangesAsync();
         }
 
         public async Task<IEnumerable<Note>> GetAllAsync(string? search = null, Guid? categoryId = null)
         {
-            var q = _db.Notes.Include(n => n.Category).AsQueryable();
+            var userId = await _currentUser.RequireUserIdAsync();
+            await using var db = await _factory.CreateDbContextAsync();
+
+            var q = db.Notes.AsNoTracking()
+                .Include(n => n.Category)
+                .Where(n => n.UserId == userId);
             if (!string.IsNullOrWhiteSpace(search))
                 q = q.Where(n => n.Title.Contains(search) || n.Description.Contains(search));
             if (categoryId.HasValue)
@@ -52,18 +90,26 @@ namespace JobApplicationManager.Services
 
         public async Task<Note?> GetAsync(Guid id)
         {
-            return await _db.Notes.Include(n => n.Category)
+            var userId = await _currentUser.RequireUserIdAsync();
+            await using var db = await _factory.CreateDbContextAsync();
+
+            return await db.Notes.AsNoTracking()
+                .Include(n => n.Category)
                 .Include(n => n.LinkedFrom).ThenInclude(l => l.TargetNote)
                 .Include(n => n.LinkedTo).ThenInclude(l => l.SourceNote)
-                .FirstOrDefaultAsync(n => n.Id == id);
+                .FirstOrDefaultAsync(n => n.Id == id && n.UserId == userId);
         }
 
         public async Task<IEnumerable<Note>> GetConnectedNotesAsync(Guid noteId)
         {
-            var links = await _db.LinkedNotes
+            var userId = await _currentUser.RequireUserIdAsync();
+            await using var db = await _factory.CreateDbContextAsync();
+
+            var links = await db.LinkedNotes.AsNoTracking()
                 .Include(l => l.SourceNote).ThenInclude(n => n!.Category)
                 .Include(l => l.TargetNote).ThenInclude(n => n!.Category)
-                .Where(l => l.SourceNoteId == noteId || l.TargetNoteId == noteId)
+                .Where(l => (l.SourceNoteId == noteId || l.TargetNoteId == noteId)
+                    && l.SourceNote!.UserId == userId)
                 .ToListAsync();
 
             return links
@@ -73,18 +119,34 @@ namespace JobApplicationManager.Services
 
         public async Task<IEnumerable<Note>> GetAllExceptAsync(Guid excludeNoteId)
         {
-            return await _db.Notes
+            var userId = await _currentUser.RequireUserIdAsync();
+            await using var db = await _factory.CreateDbContextAsync();
+
+            return await db.Notes.AsNoTracking()
                 .Include(n => n.Category)
-                .Where(n => n.Id != excludeNoteId)
+                .Where(n => n.Id != excludeNoteId && n.UserId == userId)
                 .OrderBy(n => n.Title)
                 .ToListAsync();
         }
 
         public async Task<Note> UpdateAsync(Note note)
         {
-            _db.Notes.Update(note);
-            await _db.SaveChangesAsync();
-            return note;
+            var userId = await _currentUser.RequireUserIdAsync();
+            await using var db = await _factory.CreateDbContextAsync();
+
+            var existing = await db.Notes.FirstOrDefaultAsync(n => n.Id == note.Id && n.UserId == userId);
+            if (existing == null) return note;
+
+            existing.Title = note.Title;
+            existing.Description = Sanitizer.Sanitize(note.Description ?? "");
+            existing.CategoryId = note.CategoryId;
+            existing.IsPinned = note.IsPinned;
+            existing.Color = note.Color;
+            existing.Tags = note.Tags;
+            existing.JobApplicationId = note.JobApplicationId;
+            existing.UpdatedDateTime = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+            return existing;
         }
     }
 }

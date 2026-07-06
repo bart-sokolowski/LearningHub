@@ -1,10 +1,15 @@
-﻿@page "/applications/{Id:int}"
+@page "/applications/{Id:int}"
 @rendermode InteractiveServer
-@using JobApplicationManager.Data
+@attribute [Authorize]
 @using JobApplicationManager.Models
+@using JobApplicationManager.Services
 @using Microsoft.AspNetCore.Components.Forms
 @using Microsoft.JSInterop
-@inject ApplicationDbContext Db
+@using Microsoft.AspNetCore.Identity
+@inject IApplicationsService AppService
+@inject IDocumentsService DocumentsService
+@inject IAiService AiService
+@inject UserManager<ApplicationUser> UserManager
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 @implements IAsyncDisposable
@@ -22,25 +27,75 @@
             }
             else
             {
-                <!-- Header Section -->
-                <div class="page-header">
-                    <div class="header-content">
+                <!-- Back link -->
+                <a href="/applications" class="detail-back-link"><span class="back-icon">←</span> Back to Applications</a>
+
+                <!-- Header with actions -->
+                <div class="detail-header">
+                    <div class="detail-header-info">
                         <h1 class="company-title">@application.CompanyName</h1>
+                        @if (!string.IsNullOrEmpty(application.JobTitle))
+                        {
+                            <p class="page-subtitle" style="margin:0.25rem 0 0.6rem;">@application.JobTitle@(string.IsNullOrEmpty(application.Location) ? "" : $" — {application.Location}")</p>
+                        }
                         <div class="status-pill status-@GetStatusClass(application.Status)">
-                            @application.Status.ToString()
+                            @GetStatusDisplay(application.Status)
                         </div>
                     </div>
-                    <a href="/applications" class="btn btn-secondary">
-                        <span class="back-icon">←</span>
-                        Back to Applications
-                    </a>
+                    <div class="detail-header-actions">
+                        @if (application.Status == ApplicationStatus.Created)
+                        {
+                            <button class="action-btn" @onclick="() => ChangeStatus(ApplicationStatus.ResponseReceived)">Response Received</button>
+                        }
+                        @if (application.Status is ApplicationStatus.Created or ApplicationStatus.ResponseReceived or ApplicationStatus.InterviewScheduled)
+                        {
+                            <button class="action-btn" @onclick="() => OpenEventModal(interview: true)">@(application.Status == ApplicationStatus.InterviewScheduled ? "Schedule Another Interview" : "Schedule Interview")</button>
+                        }
+                        @if (application.Status is ApplicationStatus.ResponseReceived or ApplicationStatus.InterviewScheduled)
+                        {
+                            <button class="action-btn" @onclick="() => ChangeStatus(ApplicationStatus.OfferReceived)">Offer Received</button>
+                        }
+                        @if (application.Status == ApplicationStatus.OfferReceived)
+                        {
+                            <button class="action-btn" @onclick="() => ChangeStatus(ApplicationStatus.Accepted)">Accept Offer</button>
+                        }
+                        @if (application.Status is not (ApplicationStatus.Accepted or ApplicationStatus.Rejected or ApplicationStatus.Archived))
+                        {
+                            <button class="action-btn danger" @onclick="() => ChangeStatus(ApplicationStatus.Rejected)">Mark Rejected</button>
+                        }
+                        @if (application.Status is ApplicationStatus.Accepted or ApplicationStatus.Rejected)
+                        {
+                            <button class="action-btn" @onclick="() => ChangeStatus(ApplicationStatus.Archived)">Archive</button>
+                        }
+                        @if (application.Status == ApplicationStatus.Archived)
+                        {
+                            <button class="action-btn" @onclick="() => ChangeStatus(ApplicationStatus.Created)">Reopen</button>
+                        }
+                        @if (confirmingDelete)
+                        {
+                            <span class="delete-confirm-text">Delete?</span>
+                            <button class="action-btn danger" @onclick="DeleteApplication">Yes, Delete</button>
+                            <button class="action-btn" @onclick="() => confirmingDelete = false">Cancel</button>
+                        }
+                        else
+                        {
+                            <button class="action-btn danger" @onclick="() => confirmingDelete = true">Delete</button>
+                        }
+                    </div>
                 </div>
 
-                <!-- Main Content Grid -->
-                <div class="content-grid">
-                    <!-- Left Column: Application Details -->
-                    <div class="details-card">
-                        <h2 class="card-title">Application Information</h2>
+                <!-- Tabs -->
+                <div class="tab-nav">
+                    <button class="tab-btn @(activeTab == "info" ? "active" : "")" @onclick='() => SetTab("info")'>General Info</button>
+                    <button class="tab-btn @(activeTab == "events" ? "active" : "")" @onclick='() => SetTab("events")'>Events@(!loadingSecondary && scheduledEvents.Any() ? $" ({scheduledEvents.Count})" : "")</button>
+                    <button class="tab-btn @(activeTab == "notes" ? "active" : "")" @onclick='() => SetTab("notes")'>Notes@(!loadingSecondary && updates.Any() ? $" ({updates.Count})" : "")</button>
+                </div>
+
+                <!-- General Info panel -->
+                @if (activeTab == "info")
+                {
+                <div class="details-card">
+                    <h2 class="card-title">Application Information</h2>
 
                         <div class="info-grid">
                             @if (!string.IsNullOrEmpty(application.CompanyWebsite))
@@ -55,11 +110,55 @@
                                 </div>
                             }
 
+                            @if (!string.IsNullOrEmpty(application.JobPostingUrl))
+                            {
+                                <div class="info-item">
+                                    <div class="info-label">Job Posting</div>
+                                    <div class="info-value">
+                                        <a href="@application.JobPostingUrl" target="_blank" class="website-link">View posting</a>
+                                    </div>
+                                </div>
+                            }
+
                             @if (!string.IsNullOrEmpty(application.HiringManager))
                             {
                                 <div class="info-item">
                                     <div class="info-label">Hiring Manager</div>
                                     <div class="info-value">@application.HiringManager</div>
+                                </div>
+                            }
+
+                            @if (!string.IsNullOrEmpty(application.ContactEmail))
+                            {
+                                <div class="info-item">
+                                    <div class="info-label">Contact Email</div>
+                                    <div class="info-value">
+                                        <a href="mailto:@application.ContactEmail" class="website-link">@application.ContactEmail</a>
+                                    </div>
+                                </div>
+                            }
+
+                            @if (!string.IsNullOrEmpty(application.ContactPhone))
+                            {
+                                <div class="info-item">
+                                    <div class="info-label">Contact Phone</div>
+                                    <div class="info-value">@application.ContactPhone</div>
+                                </div>
+                            }
+
+                            @if (application.Priority.HasValue)
+                            {
+                                <div class="info-item">
+                                    <div class="info-label">Priority</div>
+                                    <div class="info-value">@application.Priority</div>
+                                </div>
+                            }
+
+                            @if (application.NextFollowUpDate.HasValue)
+                            {
+                                <div class="info-item">
+                                    <div class="info-label">Next Follow-up</div>
+                                    <div class="info-value">@application.NextFollowUpDate.Value.ToString("MMMM dd, yyyy")</div>
                                 </div>
                             }
 
@@ -94,64 +193,96 @@
 
                             <div class="info-item">
                                 <div class="info-label">Created</div>
-                                <div class="info-value">@application.CreatedAt.ToString("MMMM dd, yyyy 'at' h:mm tt")</div>
+                                <div class="info-value">@application.CreatedAt.ToLocalTime().ToString("MMMM dd, yyyy 'at' h:mm tt")</div>
                             </div>
 
                             @if (!string.IsNullOrEmpty(application.Notes))
                             {
-                                <div class="info-item">
+                                <div class="info-item info-item-wide">
                                     <div class="info-label">Notes</div>
                                     <div class="info-value notes">@application.Notes</div>
                                 </div>
                             }
                         </div>
 
-                        <!-- Quick Actions -->
-                        <div class="quick-actions">
-                            <h3 class="actions-title">Quick Actions</h3>
-                            <div class="action-buttons">
-                                <button class="action-btn" @onclick="() => UpdateStatus(ApplicationStatus.InterviewScheduled)">
-                                    Schedule Interview
-                                </button>
-                                <button class="action-btn" @onclick="() => UpdateStatus(ApplicationStatus.OfferReceived)">
-                                    Mark as Offer
-                                </button>
-                                <button class="action-btn danger" @onclick="() => UpdateStatus(ApplicationStatus.Rejected)">
-                                    Mark Rejected
-                                </button>
+                        @if (attachedDocuments.Any())
+                        {
+                            <div class="quick-actions">
+                                <h3 class="actions-title">Attached Documents</h3>
+                                <div style="display:flex; flex-direction:column; gap:0.5rem;">
+                                    @foreach (var doc in attachedDocuments)
+                                    {
+                                        <div style="display:flex; align-items:center; gap:0.6rem; font-size:0.875rem;">
+                                            <span style="color:var(--gray-500);">@doc.Kind</span>
+                                            <a class="website-link" href="/documents/download/@doc.Id?download=true">@doc.FileName</a>
+                                        </div>
+                                    }
+                                </div>
+                                <p style="margin:0.6rem 0 0; font-size:0.78rem; color:var(--gray-400);">
+                                    Manage files on the <a class="website-link" href="/documents">Documents</a> page.
+                                </p>
                             </div>
-                        </div>
+                        }
 
-                        <!-- Delete Application -->
-                        <div class="quick-actions">
-                            <div class="action-buttons">
-                                @if (confirmingDelete)
+                        @if (!string.IsNullOrWhiteSpace(application.JobDescription))
+                        {
+                            <div class="quick-actions">
+                                <h3 class="actions-title" style="cursor:pointer;" @onclick="() => showJobDescription = !showJobDescription">
+                                    Job Description @(showJobDescription ? "▾" : "▸")
+                                </h3>
+                                @if (showJobDescription)
                                 {
-                                    <p class="delete-confirm-text">Are you sure? This will permanently delete this application and all its updates.</p>
-                                    <button class="action-btn danger" @onclick="DeleteApplication">
-                                        Yes, Delete
-                                    </button>
-                                    <button class="action-btn" @onclick="() => confirmingDelete = false">
-                                        Cancel
-                                    </button>
+                                    <div class="info-value notes" style="white-space:pre-wrap; max-height:400px; overflow-y:auto;">@application.JobDescription</div>
+                                }
+
+                                @if (AiService.IsConfigured)
+                                {
+                                    <div class="action-buttons" style="margin-top:0.9rem;">
+                                        <button class="action-btn" @onclick="SummarizeJdAsync" disabled="@isAiBusy">
+                                            @(isAiBusy ? "Working..." : (string.IsNullOrEmpty(application.JobDescriptionSummary) ? "Summarize with AI" : "Re-summarize with AI"))
+                                        </button>
+                                        <button class="action-btn" @onclick="GenerateCoverLetterAsync" disabled="@isAiBusy">
+                                            Draft Cover Letter
+                                        </button>
+                                    </div>
                                 }
                                 else
                                 {
-                                    <button class="action-btn danger" @onclick="() => confirmingDelete = true">
-                                        Delete Application
-                                    </button>
+                                    <p style="margin:0.75rem 0 0; font-size:0.78rem; color:var(--gray-400);">
+                                        Configure <code>Anthropic:ApiKey</code> to enable AI summaries and cover letters.
+                                    </p>
+                                }
+
+                                @if (!string.IsNullOrEmpty(aiError))
+                                {
+                                    <p style="margin:0.75rem 0 0; font-size:0.8rem; color:var(--danger);">@aiError</p>
+                                }
+
+                                @if (!string.IsNullOrEmpty(application.JobDescriptionSummary))
+                                {
+                                    <div class="ai-summary">@application.JobDescriptionSummary</div>
                                 }
                             </div>
-                        </div>
-                    </div>
+                        }
 
-                    <!-- Right Column: Scheduled Events -->
-                    <div class="timeline-card">
+                </div>
+                }
+
+                <!-- Events panel -->
+                @if (activeTab == "events")
+                {
+                    <div class="details-card">
                         <div class="events-header">
                             <h2 class="card-title" style="margin:0;">Scheduled Events</h2>
-                            <button class="submit-btn" @onclick="OpenEventModal">+ Add Event</button>
+                            <button class="submit-btn" @onclick="() => OpenEventModal(interview: false)">+ Add Event</button>
                         </div>
 
+                        @if (loadingSecondary)
+                        {
+                            <div class="loading-state" style="min-height:150px;"><div class="spinner"></div></div>
+                        }
+                        else
+                        {
                         <div class="timeline">
                             @if (scheduledEvents.Any())
                             {
@@ -169,6 +300,7 @@
                                                 <button class="delete-btn" @onclick="() => DeleteEvent(ev.Id)" title="Delete event">&times;</button>
                                             </div>
                                             <div class="event-name">@ev.EventName</div>
+                                            <a class="event-link" style="font-size:0.75rem;" href="/events/@ev.Id/ics">Add to calendar (.ics)</a>
                                             @if (!string.IsNullOrEmpty(ev.MeetingUrl))
                                             {
                                                 <div class="event-detail">
@@ -196,20 +328,23 @@
                                 </div>
                             }
                         </div>
+                        }
                     </div>
-                </div>
+                }
 
-                <!-- Activity Timeline Section -->
-                <div class="events-section">
-                    <h2 class="card-title" style="margin-bottom:1.5rem; padding-bottom:1rem; border-bottom:1px solid var(--gray-100);">Notes</h2>
+                <!-- Notes panel -->
+                @if (activeTab == "notes")
+                {
+                    <div class="details-card">
+                        <h2 class="card-title" style="margin:0 0 1.25rem;">Notes</h2>
 
                     <!-- Add Update Form -->
                     <div class="add-update-section">
-                        <EditForm Model="newUpdate" OnValidSubmit="AddUpdate" FormName="UpdateForm">
+                        <EditForm Model="CurrentUpdate" OnValidSubmit="AddUpdate" FormName="UpdateForm">
                             <div class="form-group">
                                 <label class="form-label">Add a new update</label>
                                 <InputTextArea class="update-textarea"
-                                               @bind-Value="newUpdate.Note"
+                                               @bind-Value="CurrentUpdate.Note"
                                                placeholder="Record interview notes, follow-up details, or any updates..."
                                                rows="4" />
                             </div>
@@ -220,6 +355,12 @@
                     </div>
 
                     <!-- Timeline -->
+                    @if (loadingSecondary)
+                    {
+                        <div class="loading-state" style="min-height:120px;"><div class="spinner"></div></div>
+                    }
+                    else
+                    {
                     <div class="timeline" id="timeline-container">
                         @if (updates.Any())
                         {
@@ -256,7 +397,30 @@
                             </div>
                         }
                     </div>
-                </div>
+                    }
+                    </div>
+                }
+
+                <!-- Cover Letter Modal -->
+                @if (coverLetterDraft != null)
+                {
+                    <div class="modal-backdrop-custom" @onclick="() => coverLetterDraft = null"></div>
+                    <div class="modal-custom">
+                        <div class="modal-card modal-card-lg" @onclick:stopPropagation="true">
+                            <div class="modal-header-custom">
+                                <h3 class="modal-title-custom">Cover Letter Draft</h3>
+                                <button class="modal-close-btn" @onclick="() => coverLetterDraft = null">&times;</button>
+                            </div>
+                            <div style="padding:1.25rem;">
+                                <textarea class="field-input" rows="14" style="width:100%;" @bind="coverLetterDraft"></textarea>
+                                <div style="display:flex; gap:0.75rem; justify-content:flex-end; margin-top:1rem;">
+                                    <button class="action-btn" @onclick="CopyCoverLetterAsync">Copy to Clipboard</button>
+                                    <button class="submit-btn" @onclick="() => coverLetterDraft = null">Done</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
 
                 <!-- Add Event Modal -->
                 @if (showEventModal)
@@ -265,9 +429,15 @@
                     <div class="modal-custom">
                         <div class="modal-card" @onclick:stopPropagation="true">
                             <div class="modal-header-custom">
-                                <h3 class="modal-title-custom">Schedule an Event</h3>
+                                <h3 class="modal-title-custom">@(interviewMode ? "Schedule an Interview" : "Schedule an Event")</h3>
                                 <button class="modal-close-btn" @onclick="CloseEventModal">&times;</button>
                             </div>
+                            @if (interviewMode)
+                            {
+                                <p style="padding:0.75rem 1.5rem 0; margin:0; font-size:0.875rem; color:var(--gray-500);">
+                                    Saving will also mark this application as <strong>Interview Scheduled</strong>.
+                                </p>
+                            }
                             <EditForm Model="newEvent" OnValidSubmit="AddEvent" FormName="EventForm" style="padding:1.5rem;">
                                 <DataAnnotationsValidator />
 
@@ -317,63 +487,90 @@
     [Parameter]
     public int Id { get; set; }
 
-    JobApplication application;
+    JobApplication? application;
     List<ApplicationUpdate> updates = new();
+    List<ScheduledEvent> scheduledEvents = new();
+    List<StoredDocument> attachedDocuments = new();
     bool confirmingDelete = false;
+    bool loadingSecondary = true;
+    string activeTab = "info";
+    bool showEventModal = false;
+    bool showJobDescription = false;
+    bool isAiBusy = false;
+    string? aiError;
+    string? coverLetterDraft;
+    bool interviewMode = false;
+    bool sortablePending = false;
+    ScheduledEvent newEvent = new();
     private DotNetObjectReference<ApplicationDetails>? dotNetRef;
 
-    List<ScheduledEvent> scheduledEvents = new();
-    bool showEventModal = false;
-    ScheduledEvent newEvent = new();
-
     [SupplyParameterFromForm]
-    ApplicationUpdate newUpdate { get; set; }
+    ApplicationUpdate? newUpdate { get; set; }
 
-    protected override void OnInitialized()
-    {
-        newUpdate ??= new ApplicationUpdate();
-    }
+    ApplicationUpdate CurrentUpdate => newUpdate ??= new ApplicationUpdate();
 
     protected override async Task OnInitializedAsync()
     {
-        application = await Db.JobApplications.FindAsync(Id);
-        if (application != null)
-        {
-            await LoadUpdates();
-            await LoadEvents();
-        }
+        // Load only the core record so the page shell paints immediately.
+        // The heavier related data (updates, events, documents) streams in
+        // after first render — see OnAfterRenderAsync.
+        application = await AppService.GetAsync(Id);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender && updates.Any())
+        if (firstRender)
         {
             dotNetRef = DotNetObjectReference.Create(this);
+
+            if (application != null && loadingSecondary)
+            {
+                // Fetch the related lists in parallel, off the initial render path.
+                var updatesTask = AppService.GetUpdatesAsync(Id);
+                var eventsTask = AppService.GetEventsAsync(Id);
+                var docsTask = DocumentsService.GetForApplicationAsync(Id);
+                await Task.WhenAll(updatesTask, eventsTask, docsTask);
+
+                updates = await updatesTask;
+                scheduledEvents = await eventsTask;
+                attachedDocuments = await docsTask;
+                loadingSecondary = false;
+                sortablePending = updates.Any() && activeTab == "notes";
+                StateHasChanged();
+            }
+        }
+
+        if (sortablePending && dotNetRef != null)
+        {
+            sortablePending = false;
             await JS.InvokeVoidAsync("initTimelineSortable", dotNetRef);
         }
     }
 
     async Task LoadUpdates()
     {
-        updates = await Db.ApplicationUpdates
-            .Where(u => u.JobApplicationId == Id)
-            .OrderBy(u => u.SortOrder)
-            .ThenByDescending(u => u.CreatedAt)
-            .ToListAsync();
+        updates = await AppService.GetUpdatesAsync(Id);
+        // Only (re)init the drag-reorder sortable when the Notes tab is showing,
+        // otherwise #timeline-container isn't in the DOM yet.
+        sortablePending = updates.Any() && activeTab == "notes";
+    }
+
+    void SetTab(string tab)
+    {
+        activeTab = tab;
+        if (tab == "notes" && updates.Any())
+            sortablePending = true;
+    }
+
+    async Task LoadEvents()
+    {
+        scheduledEvents = await AppService.GetEventsAsync(Id);
     }
 
     [JSInvokable]
     public async Task UpdateOrder(int[] itemIds)
     {
-        for (int i = 0; i < itemIds.Length; i++)
-        {
-            var update = await Db.ApplicationUpdates.FindAsync(itemIds[i]);
-            if (update != null)
-            {
-                update.SortOrder = i;
-            }
-        }
-        await Db.SaveChangesAsync();
+        await AppService.ReorderUpdatesAsync(Id, itemIds);
         await LoadUpdates();
     }
 
@@ -392,141 +589,155 @@
 
     async Task AddUpdate()
     {
-        if (application == null || string.IsNullOrWhiteSpace(newUpdate.Note)) return;
+        if (application == null || string.IsNullOrWhiteSpace(newUpdate?.Note)) return;
 
-        newUpdate.JobApplicationId = application.Id;
-        newUpdate.CreatedAt = DateTime.UtcNow;
-        newUpdate.SortOrder = 0;
-
-        // Shift existing items down
-        foreach (var u in updates)
-        {
-            u.SortOrder++;
-        }
-
-        Db.ApplicationUpdates.Add(newUpdate);
-        await Db.SaveChangesAsync();
-        await LoadUpdates();
-
+        var noteText = newUpdate.Note;
+        await AppService.AddUpdateAsync(application.Id, noteText);
         newUpdate = new ApplicationUpdate();
-
-        // Reinitialize sortable after adding
-        if (dotNetRef != null)
-        {
-            await JS.InvokeVoidAsync("initTimelineSortable", dotNetRef);
-        }
+        await LoadUpdates();
     }
 
     async Task DeleteUpdate(int updateId)
     {
-        var updateToDelete = await Db.ApplicationUpdates.FindAsync(updateId);
-        if (updateToDelete != null)
+        await AppService.DeleteUpdateAsync(updateId);
+        await LoadUpdates();
+    }
+
+    void OpenEventModal(bool interview)
+    {
+        interviewMode = interview;
+        newEvent = new ScheduledEvent
         {
-            Db.ApplicationUpdates.Remove(updateToDelete);
-            await Db.SaveChangesAsync();
-            await LoadUpdates();
-        }
-    }
-
-    async Task LoadEvents()
-    {
-        scheduledEvents = await Db.ScheduledEvents
-            .Where(e => e.JobApplicationId == Id)
-            .OrderBy(e => e.ScheduledFor)
-            .ToListAsync();
-    }
-
-    void OpenEventModal()
-    {
-        newEvent = new ScheduledEvent { ScheduledFor = DateTime.Now };
+            ScheduledFor = DateTime.Now,
+            EventName = interview ? "Interview" : ""
+        };
         showEventModal = true;
     }
 
     void CloseEventModal()
     {
         showEventModal = false;
+        interviewMode = false;
         newEvent = new ScheduledEvent();
     }
 
     async Task AddEvent()
     {
         if (application == null) return;
+
         newEvent.JobApplicationId = application.Id;
-        newEvent.CreatedAt = DateTime.UtcNow;
-        Db.ScheduledEvents.Add(newEvent);
-        await Db.SaveChangesAsync();
+        await AppService.AddEventAsync(newEvent);
+
+        if (interviewMode)
+        {
+            var note = $"Interview scheduled: {newEvent.EventName} on {newEvent.ScheduledFor:MMM dd, yyyy 'at' h:mm tt}";
+            await AppService.UpdateStatusAsync(application.Id, ApplicationStatus.InterviewScheduled, note);
+            application = await AppService.GetAsync(Id);
+            await LoadUpdates();
+        }
+
         await LoadEvents();
         CloseEventModal();
     }
 
     async Task DeleteEvent(int eventId)
     {
-        var ev = await Db.ScheduledEvents.FindAsync(eventId);
-        if (ev != null)
-        {
-            Db.ScheduledEvents.Remove(ev);
-            await Db.SaveChangesAsync();
-            await LoadEvents();
-        }
+        await AppService.DeleteEventAsync(eventId);
+        await LoadEvents();
     }
 
-    async Task UpdateStatus(ApplicationStatus newStatus)
+    async Task ChangeStatus(ApplicationStatus newStatus)
     {
         if (application == null) return;
 
-        application.Status = newStatus;
-        Db.JobApplications.Update(application);
-        await Db.SaveChangesAsync();
-
-        // Add an automatic update with appropriate message
-        var statusMessage = newStatus switch
-        {
-            ApplicationStatus.InterviewScheduled => "Interview scheduled",
-            ApplicationStatus.OfferReceived => "Offer received",
-            ApplicationStatus.Rejected => "Application rejected",
-            _ => $"Status changed to {newStatus}"
-        };
-
-        var autoUpdate = new ApplicationUpdate
-        {
-            JobApplicationId = application.Id,
-            Note = statusMessage,
-            CreatedAt = DateTime.UtcNow,
-            SortOrder = 0
-        };
-
-        // Shift existing items down
-        foreach (var u in updates)
-        {
-            u.SortOrder++;
-        }
-
-        Db.ApplicationUpdates.Add(autoUpdate);
-        await Db.SaveChangesAsync();
+        await AppService.UpdateStatusAsync(application.Id, newStatus);
+        application = await AppService.GetAsync(Id);
         await LoadUpdates();
+    }
 
-        // Reinitialize sortable after adding
-        if (dotNetRef != null)
+    async Task SummarizeJdAsync()
+    {
+        if (application?.JobDescription == null) return;
+
+        isAiBusy = true;
+        aiError = null;
+        try
         {
-            await JS.InvokeVoidAsync("initTimelineSortable", dotNetRef);
+            var currentUser = await UserManager.GetUserAsync((await AuthStateTask!).User);
+            var summary = await AiService.SummarizeJobDescriptionAsync(
+                application.JobDescription, currentUser?.Skills);
+            await AppService.SaveJobDescriptionSummaryAsync(application.Id, summary);
+            application = await AppService.GetAsync(Id);
         }
+        catch (Exception ex)
+        {
+            aiError = ex.Message;
+        }
+        finally
+        {
+            isAiBusy = false;
+        }
+    }
+
+    async Task GenerateCoverLetterAsync()
+    {
+        if (application?.JobDescription == null) return;
+
+        isAiBusy = true;
+        aiError = null;
+        try
+        {
+            var currentUser = await UserManager.GetUserAsync((await AuthStateTask!).User);
+            var profile = currentUser == null
+                ? "(no profile data)"
+                : $"{currentUser.DisplayName}, {currentUser.Headline}. Skills: {currentUser.Skills}. {currentUser.Summary}";
+            coverLetterDraft = await AiService.GenerateCoverLetterAsync(application.JobDescription, profile);
+        }
+        catch (Exception ex)
+        {
+            aiError = ex.Message;
+        }
+        finally
+        {
+            isAiBusy = false;
+        }
+    }
+
+    [CascadingParameter]
+    Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    async Task CopyCoverLetterAsync()
+    {
+        if (coverLetterDraft == null) return;
+        await JS.InvokeVoidAsync("navigator.clipboard.writeText", coverLetterDraft);
     }
 
     async Task DeleteApplication()
     {
         if (application == null) return;
 
-        var relatedUpdates = Db.ApplicationUpdates.Where(u => u.JobApplicationId == application.Id);
-        Db.ApplicationUpdates.RemoveRange(relatedUpdates);
-        Db.JobApplications.Remove(application);
-        await Db.SaveChangesAsync();
-
+        await AppService.DeleteAsync(application.Id);
         Navigation.NavigateTo("/applications");
     }
 
     string GetStatusClass(ApplicationStatus status)
     {
         return char.ToLower(status.ToString()[0]) + status.ToString().Substring(1);
+    }
+
+    string GetStatusDisplay(ApplicationStatus status)
+    {
+        return status switch
+        {
+            ApplicationStatus.Created => "Created",
+            ApplicationStatus.ResponseReceived => "Response Received",
+            ApplicationStatus.InterviewScheduled => "Interview Scheduled",
+            ApplicationStatus.OfferReceived => "Offer Received",
+            ApplicationStatus.Accepted => "Accepted",
+            ApplicationStatus.Rejected => "Rejected",
+            ApplicationStatus.Archived => "Archived",
+            _ => status.ToString()
+        };
     }
 
     string GetRelativeTime(DateTime dateTime)

@@ -1,8 +1,15 @@
 @using JobApplicationManager.Models.LearningHub
+@using JobApplicationManager.Services
 
-<div class="application-card">
+<div class="application-card note-card @NoteColorClass">
     <div class="card-header">
-        <h3 class="company-name">@Note.Title</h3>
+        <h3 class="company-name">
+            @if (Note.IsPinned)
+            {
+                <span class="note-pin-indicator" title="Pinned">📌</span>
+            }
+            @Note.Title
+        </h3>
         <span class="status-badge" style="background: var(--primary-light); color: var(--primary-dark);">
             @Note.Category?.CategoryName
         </span>
@@ -26,9 +33,23 @@
                 <span class="info-text">@TruncatedDescription</span>
             </div>
         }
+
+        @if (TagList.Any())
+        {
+            <div class="note-tags">
+                @foreach (var tag in TagList)
+                {
+                    <span class="note-tag">@tag</span>
+                }
+            </div>
+        }
     </div>
 
     <div class="card-actions">
+        <button class="action-btn secondary" title="@(Note.IsPinned ? "Unpin" : "Pin")"
+                @onclick="() => OnTogglePin.InvokeAsync(Note)">
+            @(Note.IsPinned ? "Unpin" : "Pin")
+        </button>
         <button class="action-btn secondary" @onclick="() => OnPreview.InvokeAsync(Note)">
             Preview
         </button>
@@ -49,15 +70,16 @@
     [Parameter] public EventCallback<Note> OnEdit { get; set; }
     [Parameter] public EventCallback<Note> OnDelete { get; set; }
     [Parameter] public EventCallback<Note> OnOpen { get; set; }
+    [Parameter] public EventCallback<Note> OnTogglePin { get; set; }
 
-    private string TruncatedDescription
-    {
-        get
-        {
-            if (string.IsNullOrWhiteSpace(Note.Description)) return string.Empty;
-            return Note.Description.Length <= MaxLength
-                ? Note.Description
-                : Note.Description.Substring(0, MaxLength).Trim() + "...";
-        }
-    }
+    private string TruncatedDescription => HtmlText.Excerpt(Note.Description, MaxLength);
+
+    private string NoteColorClass =>
+        string.IsNullOrEmpty(Note.Color) ? "" : $"note-accent-{Note.Color}";
+
+    private List<string> TagList =>
+        (Note.Tags ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Take(6)
+            .ToList();
 }

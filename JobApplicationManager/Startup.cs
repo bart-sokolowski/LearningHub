@@ -1,9 +1,12 @@
 using JobApplicationManager.Components;
 using JobApplicationManager.Data;
+using JobApplicationManager.Models;
 using JobApplicationManager.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,9 +34,46 @@ namespace JobApplicationManager
 
             var connectionString = _configuration.GetConnectionString("DefaultConnection") ?? "Data Source=jobapps.db";
 
-            services.AddDbContext<ApplicationDbContext>(options =>
+            // Also registers ApplicationDbContext itself as a scoped service
+            services.AddDbContextFactory<ApplicationDbContext>(options =>
                 options.UseSqlite(connectionString));
 
+            // ── Authentication / Identity ──
+            services.AddCascadingAuthenticationState();
+            services.AddHttpContextAccessor();
+
+            services.AddAuthentication(options =>
+            {
+                options.DefaultScheme = IdentityConstants.ApplicationScheme;
+                options.DefaultSignInScheme = IdentityConstants.ExternalScheme;
+            }).AddIdentityCookies();
+
+            services.AddIdentityCore<ApplicationUser>(options =>
+            {
+                options.SignIn.RequireConfirmedAccount = false;
+                options.User.RequireUniqueEmail = true;
+                options.Password.RequiredLength = 6;
+                options.Password.RequireNonAlphanumeric = false;
+                options.Password.RequireUppercase = false;
+                options.Password.RequireDigit = false;
+            })
+                .AddEntityFrameworkStores<ApplicationDbContext>()
+                .AddSignInManager()
+                .AddDefaultTokenProviders();
+
+            services.ConfigureApplicationCookie(options =>
+            {
+                options.LoginPath = "/account/login";
+                options.AccessDeniedPath = "/account/login";
+            });
+
+            services.AddAuthorization();
+
+            services.AddScoped<ICurrentUserService, CurrentUserService>();
+            services.AddScoped<IApplicationsService, ApplicationsService>();
+            services.AddScoped<IDocumentsService, DocumentsService>();
+            services.AddScoped<IBusinessCardService, BusinessCardService>();
+            services.AddHttpClient<IAiService, ClaudeAiService>();
             services.AddScoped<INotesService, NotesService>();
             services.AddScoped<ICategoryService, CategoryService>();
             services.AddScoped<ILinkedNotesService, LinkedNotesService>();
@@ -43,6 +83,12 @@ namespace JobApplicationManager
 
         public void Configure(WebApplication app)
         {
+            using (var scope = app.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                db.Database.Migrate();
+            }
+
             if (!app.Environment.IsDevelopment())
             {
                 app.UseExceptionHandler("/Error", createScopeForErrors: true);
@@ -55,7 +101,79 @@ namespace JobApplicationManager
 
             app.UseRouting();
 
+            app.UseAuthentication();
+            app.UseAuthorization();
+
             app.UseAntiforgery();
+
+            app.MapPost("/account/logout", async (SignInManager<ApplicationUser> signInManager) =>
+            {
+                await signInManager.SignOutAsync();
+                return Results.LocalRedirect("/account/login");
+            });
+
+            app.MapGet("/documents/download/{id:int}", async (
+                int id,
+                bool? download,
+                System.Security.Claims.ClaimsPrincipal user,
+                IDbContextFactory<ApplicationDbContext> factory,
+                IWebHostEnvironment env) =>
+            {
+                var userId = user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (userId == null) return Results.Unauthorized();
+
+                await using var db = await factory.CreateDbContextAsync();
+                var document = await db.Documents.AsNoTracking()
+                    .FirstOrDefaultAsync(d => d.Id == id && d.UserId == userId);
+                if (document == null) return Results.NotFound();
+
+                var path = Path.Combine(env.ContentRootPath, "App_Data", "uploads", userId, document.StoredFileName);
+                if (!File.Exists(path)) return Results.NotFound();
+
+                // Inline lets PDFs/images preview in an iframe; ?download=true forces save
+                return download == true
+                    ? Results.File(path, document.ContentType, document.FileName)
+                    : Results.File(path, document.ContentType);
+            }).RequireAuthorization();
+
+            app.MapGet("/events/{id:int}/ics", async (
+                int id,
+                System.Security.Claims.ClaimsPrincipal user,
+                IDbContextFactory<ApplicationDbContext> factory) =>
+            {
+                var userId = user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (userId == null) return Results.Unauthorized();
+
+                await using var db = await factory.CreateDbContextAsync();
+                var ev = await db.ScheduledEvents.AsNoTracking()
+                    .Include(e => e.JobApplication)
+                    .FirstOrDefaultAsync(e => e.Id == id && e.JobApplication!.UserId == userId);
+                if (ev == null) return Results.NotFound();
+
+                var start = ev.ScheduledFor;
+                var end = start.AddHours(1);
+                var location = ev.MeetingUrl ?? ev.Address ?? "";
+                var summary = $"{ev.EventName} — {ev.JobApplication!.CompanyName}";
+
+                var ics = string.Join("\r\n", new[]
+                {
+                    "BEGIN:VCALENDAR",
+                    "VERSION:2.0",
+                    "PRODID:-//JobTracker//EN",
+                    "BEGIN:VEVENT",
+                    $"UID:jobtracker-event-{ev.Id}@jobtracker",
+                    $"DTSTAMP:{DateTime.UtcNow:yyyyMMddTHHmmssZ}",
+                    $"DTSTART:{start:yyyyMMddTHHmmss}",
+                    $"DTEND:{end:yyyyMMddTHHmmss}",
+                    $"SUMMARY:{summary.Replace(",", "\\,")}",
+                    $"LOCATION:{location.Replace(",", "\\,")}",
+                    "END:VEVENT",
+                    "END:VCALENDAR"
+                });
+
+                return Results.File(System.Text.Encoding.UTF8.GetBytes(ics),
+                    "text/calendar", $"event-{ev.Id}.ics");
+            }).RequireAuthorization();
 
             app.MapRazorComponents<App>()
                 .AddInteractiveServerRenderMode();

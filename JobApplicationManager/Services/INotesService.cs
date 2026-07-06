@@ -11,6 +11,7 @@ namespace JobApplicationManager.Services
         Task<IEnumerable<Note>> GetAllAsync(string? search = null, Guid? categoryId = null);
         Task<Note> CreateAsync(Note note);
         Task<Note> UpdateAsync(Note note);
+        Task TogglePinAsync(Guid id);
         Task DeleteAsync(Guid id);
         Task<IEnumerable<Note>> GetConnectedNotesAsync(Guid noteId);
         Task<IEnumerable<Note>> GetAllExceptAsync(Guid excludeNoteId);

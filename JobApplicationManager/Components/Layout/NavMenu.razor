@@ -1,4 +1,7 @@
-﻿<div class="sidebar">
+﻿@using Microsoft.JSInterop
+@inject IJSRuntime JS
+
+<div class="sidebar">
     <!-- Brand Header -->
     <div class="brand-header">
         <div class="brand-icon">JT</div>
@@ -23,8 +26,18 @@
                 <span class="nav-indicator"></span>
             </NavLink>
 
+            <NavLink class="nav-item" href="/board">
+                <span class="nav-text">Pipeline Board</span>
+                <span class="nav-indicator"></span>
+            </NavLink>
+
             <NavLink class="nav-item" href="/notes">
                 <span class="nav-text">Notes</span>
+                <span class="nav-indicator"></span>
+            </NavLink>
+
+            <NavLink class="nav-item" href="/documents">
+                <span class="nav-text">Documents</span>
                 <span class="nav-indicator"></span>
             </NavLink>
         </div>
@@ -37,20 +50,78 @@
                 <span class="nav-text">New Application</span>
                 <span class="nav-indicator"></span>
             </NavLink>
+
+            <NavLink class="nav-item" href="/profile">
+                <span class="nav-text">My Profile</span>
+                <span class="nav-indicator"></span>
+            </NavLink>
         </div>
     </nav>
+
+    <AuthorizeView>
+        <Authorized>
+            <div class="sidebar-footer">
+                <div class="user-box">
+                    <div class="user-avatar">@GetInitials(context.User.Identity?.Name)</div>
+                    <div class="user-details">
+                        <span class="user-name" title="@context.User.Identity?.Name">@context.User.Identity?.Name</span>
+                        <span class="user-role">Signed in</span>
+                    </div>
+                    <button type="button" class="logout-btn" title="Toggle dark mode" @onclick="ToggleTheme">
+                        @(isDark ? "☀" : "☾")
+                    </button>
+                    <form method="post" action="/account/logout" class="logout-form">
+                        <AntiforgeryToken />
+                        <button type="submit" class="logout-btn" title="Sign out">&#x23FB;</button>
+                    </form>
+                </div>
+            </div>
+        </Authorized>
+    </AuthorizeView>
 </div>
+
+@code {
+    bool isDark;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                isDark = await JS.InvokeAsync<string>("getTheme") == "dark";
+                StateHasChanged();
+            }
+            catch
+            {
+                // Prerender pass has no JS runtime
+            }
+        }
+    }
+
+    async Task ToggleTheme()
+    {
+        var next = await JS.InvokeAsync<string>("toggleTheme");
+        isDark = next == "dark";
+    }
+
+    string GetInitials(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "?";
+        return char.ToUpper(name[0]).ToString();
+    }
+}
 
 <style>
     :root {
         --sidebar-width: 280px;
-        --sidebar-bg: #1e293b;
-        --sidebar-text: #e2e8f0;
-        --sidebar-text-muted: #94a3b8;
-        --sidebar-hover: #334155;
-        --sidebar-active: #3b82f6;
-        --sidebar-active-bg: rgba(59, 130, 246, 0.1);
-        --sidebar-border: #334155;
+        --sidebar-bg: #241a12;
+        --sidebar-text: #ece1d2;
+        --sidebar-text-muted: #b3a086;
+        --sidebar-hover: #33261a;
+        --sidebar-active: #e08a5f;
+        --sidebar-active-bg: rgba(224, 138, 95, 0.16);
+        --sidebar-border: #3a2c1e;
     }
 
     .sidebar {
@@ -73,21 +144,21 @@
         display: flex;
         align-items: center;
         gap: 1rem;
-        background: linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, transparent 100%);
+        background: linear-gradient(135deg, rgba(224, 138, 95, 0.12) 0%, transparent 100%);
     }
 
     .brand-icon {
         font-size: 1rem;
-        font-weight: 700;
+        font-weight: 800;
         line-height: 1;
         width: 2.5rem;
         height: 2.5rem;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: var(--sidebar-active);
+        background: linear-gradient(135deg, #c05f3c 0%, #d98a3d 100%);
         color: white;
-        border-radius: 6px;
+        border-radius: 10px;
         letter-spacing: 0.05em;
     }
 
@@ -189,10 +260,75 @@
 
     /* Sidebar Footer */
     .sidebar-footer {
-        padding: 1.5rem;
+        padding: 1rem 1.25rem;
         border-top: 1px solid var(--sidebar-border);
         background: rgba(0, 0, 0, 0.2);
     }
+
+    .user-box {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    .user-avatar {
+        width: 2.25rem;
+        height: 2.25rem;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--sidebar-active);
+        color: white;
+        font-weight: 700;
+        border-radius: 50%;
+    }
+
+    .user-details {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .user-name {
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--sidebar-text);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .user-role {
+        font-size: 0.6875rem;
+        color: var(--sidebar-text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+    }
+
+    .logout-form {
+        margin: 0;
+    }
+
+    .logout-btn {
+        background: transparent;
+        border: 1px solid var(--sidebar-border);
+        color: var(--sidebar-text-muted);
+        border-radius: 8px;
+        width: 2rem;
+        height: 2rem;
+        cursor: pointer;
+        font-size: 0.9rem;
+        line-height: 1;
+        transition: all 0.2s ease;
+    }
+
+        .logout-btn:hover {
+            color: #f87171;
+            border-color: #f87171;
+            background: rgba(248, 113, 113, 0.1);
+        }
 
     .footer-stats {
         display: flex;

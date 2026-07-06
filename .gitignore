@@ -361,3 +361,8 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# User-uploaded documents
+App_Data/
+
+# SQLite database (local user data)
+JobApplicationManager/jobapps.db*

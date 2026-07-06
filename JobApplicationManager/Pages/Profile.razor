@@ -1,0 +1,405 @@
+@page "/profile"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@using JobApplicationManager.Models
+@using JobApplicationManager.Services
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.JSInterop
+@inject UserManager<ApplicationUser> UserManager
+@inject IDocumentsService DocumentsService
+@inject IAiService AiService
+@inject IBusinessCardService CardService
+@inject ToastService ToastService
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<div class="form-container">
+    <div class="form-wrapper">
+        <div class="details-container">
+            @if (user == null)
+            {
+                <div class="loading-state">
+                    <div class="spinner"></div>
+                    <p>Loading profile...</p>
+                </div>
+            }
+            else
+            {
+                <div class="page-header">
+                    <div class="header-content">
+                        <h1 class="page-title">My Profile</h1>
+                        <p class="page-subtitle">Powers your business card, resume matching, and cover letters</p>
+                    </div>
+                </div>
+
+                <div class="content-grid">
+                    <!-- Left: Profile form -->
+                    <div class="details-card">
+                        <h2 class="card-title">Profile Information</h2>
+
+                        @if (cvDocuments.Any())
+                        {
+                            <div class="quick-actions" style="margin-bottom:1.5rem; border-top:none; padding-top:0;">
+                                <div class="form-grid" style="gap:1rem; align-items:end;">
+                                    <div class="form-field">
+                                        <label class="field-label">Import from CV @(AiService.IsConfigured ? "" : "(AI not configured)")</label>
+                                        <select class="field-select" @bind="selectedCvId" disabled="@(!AiService.IsConfigured)">
+                                            <option value="">Select an uploaded CV...</option>
+                                            @foreach (var doc in cvDocuments)
+                                            {
+                                                <option value="@doc.Id">@doc.FileName</option>
+                                            }
+                                        </select>
+                                    </div>
+                                    <div class="form-field">
+                                        <button class="btn btn-secondary" @onclick="ExtractFromCvAsync"
+                                                disabled="@(!AiService.IsConfigured || selectedCvId == null || isExtracting)">
+                                            @(isExtracting ? "Extracting..." : "Extract with AI")
+                                        </button>
+                                    </div>
+                                </div>
+                                @if (!AiService.IsConfigured)
+                                {
+                                    <p style="margin:0.5rem 0 0; font-size:0.78rem; color:var(--gray-400);">
+                                        Set <code>Anthropic:ApiKey</code> in user secrets (or <code>ANTHROPIC_API_KEY</code>) to enable AI features.
+                                    </p>
+                                }
+                            </div>
+                        }
+
+                        <div class="form-grid" style="gap:1rem;">
+                            <div class="form-field">
+                                <label class="field-label">Display Name</label>
+                                <input class="field-input" @bind="user.DisplayName" />
+                            </div>
+                            <div class="form-field">
+                                <label class="field-label">Headline</label>
+                                <input class="field-input" @bind="user.Headline" placeholder="e.g. Full-Stack .NET Developer" />
+                            </div>
+                            <div class="form-field">
+                                <label class="field-label">Location</label>
+                                <input class="field-input" @bind="user.Location" />
+                            </div>
+                            <div class="form-field">
+                                <label class="field-label">Phone</label>
+                                <input class="field-input" @bind="user.PhoneNumber" />
+                            </div>
+                            <div class="form-field">
+                                <label class="field-label">LinkedIn URL</label>
+                                <input class="field-input" @bind="user.LinkedInUrl" />
+                            </div>
+                            <div class="form-field">
+                                <label class="field-label">GitHub URL</label>
+                                <input class="field-input" @bind="user.GitHubUrl" />
+                            </div>
+                            <div class="form-field full-width">
+                                <label class="field-label">Portfolio URL</label>
+                                <input class="field-input" @bind="user.PortfolioUrl" />
+                            </div>
+                            <div class="form-field full-width">
+                                <label class="field-label">Skills <span class="optional-hint">(comma separated)</span></label>
+                                <input class="field-input" @bind="user.Skills" placeholder="C#, ASP.NET Core, SQL, Azure..." />
+                            </div>
+                            <div class="form-field full-width">
+                                <label class="field-label">Professional Summary</label>
+                                <textarea class="field-input" rows="4" @bind="user.Summary"></textarea>
+                            </div>
+                            <div class="form-field full-width">
+                                <div class="form-actions">
+                                    <button class="btn btn-primary" @onclick="SaveAsync" disabled="@isSaving">
+                                        @(isSaving ? "Saving..." : "Save Profile")
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Business card -->
+                    <div class="timeline-card">
+                        <h2 class="card-title">Business Card</h2>
+                        <p style="font-size:0.85rem; color:var(--gray-500); margin:0 0 1rem;">
+                            Built automatically from your profile.
+                        </p>
+
+                        <div class="biz-card">
+                            <div class="biz-card-left">
+                                <div class="biz-card-name">@(user.DisplayName ?? user.Email)</div>
+                                @if (!string.IsNullOrEmpty(user.Headline))
+                                {
+                                    <div class="biz-card-headline">@user.Headline</div>
+                                }
+                                <div class="biz-card-contact">
+                                    @if (!string.IsNullOrEmpty(user.Email))
+                                    {
+                                        <div>@user.Email</div>
+                                    }
+                                    @if (!string.IsNullOrEmpty(user.PhoneNumber))
+                                    {
+                                        <div>@user.PhoneNumber</div>
+                                    }
+                                    @if (!string.IsNullOrEmpty(user.Location))
+                                    {
+                                        <div>@user.Location</div>
+                                    }
+                                </div>
+                            </div>
+                            @if (qrBase64 != null)
+                            {
+                                <div class="biz-card-qr">
+                                    <img src="data:image/png;base64,@qrBase64" alt="QR code" />
+                                </div>
+                            }
+                        </div>
+
+                        @if (!string.IsNullOrEmpty(user.Skills))
+                        {
+                            <div class="note-tags" style="margin-top:1rem;">
+                                @foreach (var skill in user.Skills.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(10))
+                                {
+                                    <span class="note-tag">@skill</span>
+                                }
+                            </div>
+                        }
+
+                        <div style="margin-top:1.25rem;">
+                            <button class="btn btn-secondary" @onclick="DownloadCardAsync">Download Card (PDF)</button>
+                        </div>
+
+                        <div class="public-toggle-box">
+                            <label class="switch-row">
+                                <input type="checkbox" @bind="user.IsPublicProfile" @bind:after="SaveAsync" />
+                                <span>
+                                    <span class="switch-title">Public profile page</span>
+                                    <span class="switch-sub">Let anyone view a resume-style summary — this is what the QR code opens.</span>
+                                </span>
+                            </label>
+
+                            @if (user.IsPublicProfile && !string.IsNullOrEmpty(user.PublicSlug))
+                            {
+                                var url = $"{Nav.BaseUri.TrimEnd('/')}/u/{user.PublicSlug}";
+                                <div class="public-link-row">
+                                    <a href="@url" target="_blank" class="public-link">@url</a>
+                                    <a href="@url" target="_blank" class="btn btn-secondary btn-sm">View</a>
+                                </div>
+                                <p class="public-warning">Your email and links are visible to anyone with this link. Turn the toggle off to take it down.</p>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Resume Sections -->
+                <div class="details-card" style="margin-top:2rem;">
+                    <div class="section-head-row">
+                        <div>
+                            <h2 class="card-title" style="margin:0;">Resume Sections</h2>
+                            <p style="font-size:0.85rem; color:var(--gray-500); margin:0.25rem 0 0;">
+                                Add optional sections like Experience, Volunteering, or Hobbies — they appear on your public profile.
+                            </p>
+                        </div>
+                        <button class="btn btn-secondary btn-sm" @onclick="AddSection">+ Add section</button>
+                    </div>
+
+                    @if (!sections.Any())
+                    {
+                        <p style="color:var(--gray-400); font-size:0.9rem; margin:1.25rem 0 0;">
+                            No custom sections yet. Click <strong>Add section</strong> to create one.
+                        </p>
+                    }
+                    else
+                    {
+                        <div class="resume-sections">
+                            @for (int i = 0; i < sections.Count; i++)
+                            {
+                                var idx = i;
+                                <div class="resume-section-item">
+                                    <div class="resume-section-head">
+                                        <input class="field-input" placeholder="Section name (e.g. Experience)" @bind="sections[idx].Title" />
+                                        <button class="icon-btn-danger" title="Remove section" @onclick="() => RemoveSection(idx)">&times;</button>
+                                    </div>
+                                    <textarea class="field-input" rows="4" placeholder="Details for this section..." @bind="sections[idx].Content"></textarea>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    <div class="form-actions" style="margin-top:1.5rem;">
+                        <button class="btn btn-primary" @onclick="SaveAsync" disabled="@isSaving">
+                            @(isSaving ? "Saving..." : "Save Sections")
+                        </button>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private ApplicationUser? user;
+    private List<StoredDocument> cvDocuments = new();
+    private List<ResumeSection> sections = new();
+    private int? selectedCvId;
+    private bool isSaving;
+    private bool isExtracting;
+    private string? qrBase64;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthState { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthState == null) return;
+        var state = await AuthState;
+        user = await UserManager.GetUserAsync(state.User);
+        if (user != null)
+        {
+            qrBase64 = CardService.GenerateQrBase64(user, Nav.BaseUri);
+            sections = DeserializeSections(user.CustomSectionsJson);
+        }
+
+        var docs = await DocumentsService.GetAllAsync();
+        cvDocuments = docs.Where(d => d.Kind == DocumentKind.CV
+            && (d.ContentType == "application/pdf" || d.ContentType == "text/plain")).ToList();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (user == null) return;
+        isSaving = true;
+
+        // Assign a stable slug the first time the profile goes public.
+        if (user.IsPublicProfile && string.IsNullOrEmpty(user.PublicSlug))
+        {
+            user.PublicSlug = await GenerateUniqueSlugAsync(user);
+        }
+
+        user.CustomSectionsJson = SerializeSections(sections);
+
+        var result = await UserManager.UpdateAsync(user);
+        if (result.Succeeded)
+        {
+            qrBase64 = CardService.GenerateQrBase64(user, Nav.BaseUri);
+            ToastService.ShowSuccess("Profile saved.");
+        }
+        else
+        {
+            ToastService.ShowError(string.Join("; ", result.Errors.Select(e => e.Description)));
+        }
+        isSaving = false;
+    }
+
+    private async Task<string> GenerateUniqueSlugAsync(ApplicationUser u)
+    {
+        var seed = u.DisplayName;
+        if (string.IsNullOrWhiteSpace(seed))
+            seed = u.Email?.Split('@').FirstOrDefault();
+        var baseSlug = Slugify(seed);
+        if (string.IsNullOrEmpty(baseSlug)) baseSlug = "profile";
+
+        var candidate = baseSlug;
+        var suffix = 1;
+        while (UserManager.Users.Any(x => x.PublicSlug == candidate && x.Id != u.Id))
+        {
+            suffix++;
+            candidate = $"{baseSlug}-{suffix}";
+        }
+        return await Task.FromResult(candidate);
+    }
+
+    private static string Slugify(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return "";
+        var lower = text.Trim().ToLowerInvariant();
+        var chars = lower.Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray();
+        var slug = new string(chars);
+        while (slug.Contains("--")) slug = slug.Replace("--", "-");
+        return slug.Trim('-');
+    }
+
+    private void AddSection() => sections.Add(new ResumeSection());
+
+    private void RemoveSection(int index)
+    {
+        if (index >= 0 && index < sections.Count) sections.RemoveAt(index);
+    }
+
+    private static List<ResumeSection> DeserializeSections(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return new();
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<List<ResumeSection>>(json) ?? new();
+        }
+        catch
+        {
+            return new();
+        }
+    }
+
+    private static string? SerializeSections(List<ResumeSection> list)
+    {
+        var cleaned = list
+            .Where(s => !string.IsNullOrWhiteSpace(s.Title) || !string.IsNullOrWhiteSpace(s.Content))
+            .Select(s => new ResumeSection { Title = (s.Title ?? "").Trim(), Content = (s.Content ?? "").Trim() })
+            .ToList();
+        return cleaned.Any() ? System.Text.Json.JsonSerializer.Serialize(cleaned) : null;
+    }
+
+    private async Task ExtractFromCvAsync()
+    {
+        if (user == null || selectedCvId == null) return;
+
+        isExtracting = true;
+        try
+        {
+            var doc = await DocumentsService.GetAsync(selectedCvId.Value);
+            var path = await DocumentsService.GetPhysicalPathAsync(selectedCvId.Value);
+            if (doc == null || path == null)
+            {
+                ToastService.ShowError("Could not read that document.");
+                return;
+            }
+
+            var text = ResumeTextExtractor.Extract(path, doc.ContentType);
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                ToastService.ShowError("No text could be extracted from that file.");
+                return;
+            }
+
+            var profile = await AiService.ExtractResumeProfileAsync(text);
+            if (profile == null)
+            {
+                ToastService.ShowError("AI could not parse the resume.");
+                return;
+            }
+
+            // Only fill fields the AI actually found — review before saving
+            user.DisplayName = profile.DisplayName ?? user.DisplayName;
+            user.Headline = profile.Headline ?? user.Headline;
+            user.Location = profile.Location ?? user.Location;
+            user.Summary = profile.Summary ?? user.Summary;
+            user.Skills = profile.Skills ?? user.Skills;
+            user.LinkedInUrl = profile.LinkedInUrl ?? user.LinkedInUrl;
+            user.GitHubUrl = profile.GitHubUrl ?? user.GitHubUrl;
+            user.PhoneNumber = profile.PhoneNumber ?? user.PhoneNumber;
+
+            ToastService.ShowSuccess("Profile fields filled from your CV — review and save.");
+        }
+        catch (Exception ex)
+        {
+            ToastService.ShowError(ex.Message);
+        }
+        finally
+        {
+            isExtracting = false;
+        }
+    }
+
+    private async Task DownloadCardAsync()
+    {
+        if (user == null) return;
+        var pdf = CardService.GeneratePdf(user, Nav.BaseUri);
+        await JS.InvokeVoidAsync("downloadFileFromBytes", "business-card.pdf", "application/pdf", pdf);
+    }
+}

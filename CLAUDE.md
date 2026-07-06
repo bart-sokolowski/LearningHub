@@ -3,9 +3,12 @@
 ## Project Overview
 
 Job Application Tracker + Learning Hub built with Blazor Web App (ASP.NET Core 10).
+Multi-user: ASP.NET Core Identity with per-user data ownership.
 
-- **Job Tracker**: Track applications with status workflow, timeline updates, charts
-- **Learning Hub**: Create notes with categories, cross-link notes, export to PDF
+- **Job Tracker**: Track applications with status workflow, timeline updates, kanban board, charts
+- **Learning Hub**: Rich-text notes with categories, tags, pins, colors, cross-links, PDF export
+- **Documents**: CV/cover-letter storage with PDF/image previews
+- **Profile & AI**: Auto business card, resume extractor, JD summarizer, cover letter drafts
 
 ---
 
@@ -14,11 +17,15 @@ Job Application Tracker + Learning Hub built with Blazor Web App (ASP.NET Core 1
 | Layer | Technology |
 |---|---|
 | Frontend | Blazor Web App, InteractiveServer render mode |
-| Database | SQLite via EF Core 10 |
-| PDF Export | QuestPDF 2026.2 (Community License) |
+| Auth | ASP.NET Core Identity (cookie), static-SSR login/register pages |
+| Database | SQLite via EF Core 10, `IDbContextFactory` pattern |
+| PDF Export | QuestPDF (Community License) |
+| Rich Text | Quill 2 (CDN) + HtmlSanitizer on save |
 | Charts | Chart.js (CDN) |
-| Drag & Drop | SortableJS (CDN) |
-| CSS | Custom utility classes (no Tailwind, minimal Bootstrap) |
+| Drag & Drop | SortableJS (CDN) — timeline reorder + kanban board |
+| AI | Claude API via `IAiService` (`Anthropic:ApiKey` config / `ANTHROPIC_API_KEY` env) |
+| PDF parsing / QR | PdfPig (resume text), QRCoder (business card) |
+| CSS | Custom utility classes in `app.css`, light/dark themes via `data-theme` |
 
 ---
 
@@ -27,34 +34,59 @@ Job Application Tracker + Learning Hub built with Blazor Web App (ASP.NET Core 1
 ```
 JobApplicationManager/
 ├── Components/
-│   ├── Layout/         # MainLayout, NavMenu, ReconnectModal
+│   ├── Account/        # Login, Register, RedirectToLogin (static SSR)
+│   ├── Layout/         # MainLayout, AuthLayout, NavMenu, ReconnectModal
 │   ├── Pages/          # Error, NotFound
-│   └── Shared/         # NoteCard, ToastHost
+│   └── Shared/         # NoteCard, ToastHost, RichTextEditor
 ├── Data/
-│   └── ApplicationDbContext.cs
+│   └── ApplicationDbContext.cs   # IdentityDbContext<ApplicationUser>
 ├── Models/
-│   ├── JobApplication.cs
-│   ├── ApplicationUpdate.cs
+│   ├── ApplicationUser.cs        # Identity user + profile fields
+│   ├── JobApplication.cs / ApplicationUpdate.cs / ScheduledEvent.cs
+│   ├── StoredDocument.cs
 │   └── LearningHub/    # Note, Category, LinkedNote
-├── Pages/              # All routable Razor pages
+├── Pages/              # Dashboard, Applications, Board (kanban), ApplicationForm,
+│                       # ApplicationDetails, NoteDashboard, NoteDetails,
+│                       # Documents, Profile
 ├── Services/           # Interfaces + implementations
 ├── Migrations/         # EF Core migrations
+├── App_Data/uploads/   # User files (gitignored)
 └── wwwroot/
-    ├── app.css         # All custom CSS
-    └── js/             # chart.js, download.js, timeline-sortable.js
+    ├── app.css         # All custom CSS incl. dark theme + kanban + auth
+    └── js/             # chart.js, download.js, timeline-sortable.js,
+                        # kanban.js, editor.js (Quill), theme.js
 ```
 
 ---
 
 ## Key Conventions
 
+### Authentication & Multi-user
+- All routable pages have `@attribute [Authorize]`; account pages are `[AllowAnonymous]` static SSR (no `@rendermode`) so cookies can be set.
+- Every user-owned entity (`JobApplication`, `Note`, `Category`, `StoredDocument`) has a `UserId` FK; **all service queries filter by `ICurrentUserService`** — never query these tables without a user filter.
+- The first registered account adopts legacy rows with `UserId == null` (see `Register.razor`).
+- Logout is a form POST to `/account/logout` (minimal API endpoint).
+
+### Data Access
+- `AddDbContextFactory<ApplicationDbContext>` — services create a context per operation (`await _factory.CreateDbContextAsync()`). Do NOT inject a long-lived scoped context into interactive components; that caused tracking bugs.
+- Reads use `AsNoTracking()`; updates load-then-mutate inside a fresh context.
+- Migrations run automatically at startup (`Startup.Configure`).
+
 ### Blazor Pages
-- All interactive pages **must** have `@rendermode InteractiveServer` at the top — omitting it causes all button clicks to fail silently.
-- Routes for notes use **plural**: `/notes/{Id:guid}` (not `/note/`).
-- Back buttons from NoteDetails go to `/notes`, not `/`.
+- All interactive pages **must** have `@rendermode InteractiveServer` — omitting it causes silent button-click failures.
+- Routes for notes use **plural**: `/notes/{Id:guid}`; back buttons go to `/notes`.
+- SSR form pages (login/register) bind with `[SupplyParameterFromForm]`; the bound property name must match the `@bind-Value` expression root (`Input.*`).
+
+### Rich Text (Notes)
+- `RichTextEditor.razor` wraps Quill via `js/editor.js`; call `GetHtmlAsync()` in the submit handler (the editor writes HTML after form validation runs, so `Note.Description` has no `[Required]`).
+- HTML is sanitized in `NotesService` on save; render with `@((MarkupString)...)` inside `.rich-content`.
+- Use `HtmlText.ToPlainText / Excerpt / IsEmpty` for cards, search, and PDF export.
 
 ### CSS Patterns
-Custom utility classes in `wwwroot/app.css` using CSS variables (`--primary`, `--gray-*`, etc.).
+Custom utility classes in `wwwroot/app.css` using CSS variables (`--primary`, `--gray-*`, `--surface`, etc.).
+
+- **Dark mode**: `html[data-theme="dark"]` remaps the variables (gray ramp inverted). `js/theme.js` loads in `<head>`; toggle button lives in NavMenu. Never hardcode `background: white` — use `var(--surface)`.
+- **Cache busting**: `app.css` is loaded with `?v=N` in `App.razor`; bump when changing CSS.
 
 | Context | Class pattern |
 |---|---|
@@ -62,6 +94,7 @@ Custom utility classes in `wwwroot/app.css` using CSS variables (`--primary`, `-
 | Cards | `application-card` > `card-header` > `card-body` > `card-actions` > `action-btn` |
 | Detail/form pages | `form-container` > `form-wrapper` > `details-container` > `content-grid` |
 | Modals | `modal-backdrop-custom` > `modal-custom` > `modal-card` (custom, not Bootstrap) |
+| Kanban | `kanban-board` > `kanban-column` > `kanban-column-body[data-status]` > `kanban-card[data-id]` |
 
 ### Search & Filtering
 - Text search: `@bind:event="oninput"` + `@onkeyup` for instant filtering
@@ -70,27 +103,43 @@ Custom utility classes in `wwwroot/app.css` using CSS variables (`--primary`, `-
 ### Services (all Scoped)
 | Interface | Purpose |
 |---|---|
-| `INotesService` | CRUD for notes + search/filter |
+| `ICurrentUserService` | Current user id from auth state (used by every data service) |
+| `IApplicationsService` | Applications + updates + scheduled events (status changes auto-log a timeline note) |
+| `INotesService` | CRUD for notes + search/filter + pin toggle (sanitizes HTML) |
 | `ICategoryService` | CRUD for categories |
-| `ILinkedNotesService` | Bidirectional note linking |
+| `ILinkedNotesService` | Bidirectional note linking (verifies both ends owned) |
 | `INotesPdfService` | QuestPDF export of notes hierarchy |
+| `IDocumentsService` | File uploads to `App_Data/uploads/{userId}`, 20 MB cap, extension allowlist |
+| `IBusinessCardService` | QR + printable PDF business card from profile |
+| `IAiService` | Claude API: JD summary, resume extraction, cover letters (`IsConfigured` gate) |
 | `ToastService` | Event-driven toast notifications |
 
+### SortableJS Interop
+- Timeline reorder: `initTimelineSortable`, re-init via a `sortablePending` flag set whenever the list reloads (fixes the "empty at first render" bug).
+- Kanban: `initKanban` with `sort: false`; on drop the JS reverts the DOM move and lets Blazor re-render from state after `UpdateStatusAsync`.
+
 ### Database
-- `JobApplication` (int PK) — has many `ApplicationUpdate` (cascade delete)
-- `Note` (Guid PK) — belongs to `Category` (restrict delete), has many `LinkedNote`
-- `LinkedNote` — `SourceNoteId` (cascade delete), `TargetNoteId` (no action)
-- Delete notes via service (not direct EF remove) to handle target-side FK links correctly
+- `JobApplication` (int PK, UserId) — has many `ApplicationUpdate` + `ScheduledEvent` (cascade delete)
+- `Note` (Guid PK, UserId) — belongs to `Category` (restrict), optional `JobApplicationId` (set null), has many `LinkedNote`
+- `LinkedNote` — `SourceNoteId` (cascade), `TargetNoteId` (no action) → delete notes via `INotesService.DeleteAsync` only
+- `StoredDocument` — UserId (cascade), optional `JobApplicationId` (set null); file bytes live on disk, not in SQLite
+
+### Minimal API endpoints (Startup.cs)
+- `POST /account/logout`
+- `GET /documents/download/{id}` (+ `?download=true` for attachment disposition) — auth + ownership checked
+- `GET /events/{id}/ics` — calendar export
 
 ---
 
 ## Common Gotchas
 
 1. **Silent button failures** — always check `@rendermode InteractiveServer` is present.
-2. **Note linking deletes** — use `INotesService.DeleteAsync` which handles the bidirectional FK constraint; direct `DbContext.Remove` will throw.
-3. **Cache busting** — `app.css` is loaded with a version query string (e.g., `?v=1.2`); bump when making CSS changes.
-4. **QuestPDF license** — Community License is set in `Startup.cs`; do not remove.
-5. **DB connection** — uses `"DefaultConnection"` connection string or falls back to `"jobapps.db"` in the working directory.
+2. **Note linking deletes** — use `INotesService.DeleteAsync`; direct `DbContext.Remove` throws on the target-side FK.
+3. **QuestPDF license** — Community License is set in `Startup.cs`; do not remove.
+4. **DB connection** — `"DefaultConnection"` connection string or falls back to `"jobapps.db"` in the working directory.
+5. **DateTime convention** — store UTC (`CreatedAt`, etc.), display with `.ToLocalTime()`. Exception: `ScheduledEvent.ScheduledFor` is local wall-clock time (datetime-local input).
+6. **AI features** — hidden unless an API key is configured; never assume `IAiService` works without checking `IsConfigured`.
+7. **Login/Register pages** — must stay static SSR; adding `@rendermode InteractiveServer` breaks cookie sign-in.
 
 ---
 
@@ -101,3 +150,4 @@ dotnet run --project JobApplicationManager
 ```
 
 Migrations are applied automatically on startup (or run `dotnet ef database update` manually).
+App runs at http://localhost:5272 (profile `http`).
