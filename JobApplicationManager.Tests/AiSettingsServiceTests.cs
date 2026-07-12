@@ -27,6 +27,51 @@ namespace JobApplicationManager.Tests
             public ApplicationDbContext CreateDbContext() => new(_options);
         }
 
+        // On its first SaveChangesAsync, inserts a competing row for the same user via a
+        // separate context on the same connection, then calls base.SaveChangesAsync — which
+        // now collides with the unique UserId index and throws DbUpdateException. This
+        // exercises GetAsync's race-guard catch branch deterministically.
+        private class RaceInjectingDbContext : ApplicationDbContext
+        {
+            private readonly DbContextOptions<ApplicationDbContext> _options;
+            private bool _injected;
+
+            public RaceInjectingDbContext(DbContextOptions<ApplicationDbContext> options) : base(options)
+                => _options = options;
+
+            public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+            {
+                if (!_injected)
+                {
+                    _injected = true;
+                    using var winner = new ApplicationDbContext(_options);
+                    winner.AiSettings.Add(new AiSettings { Id = Guid.NewGuid(), UserId = UserId });
+                    await winner.SaveChangesAsync(cancellationToken);
+                }
+
+                return await base.SaveChangesAsync(cancellationToken);
+            }
+        }
+
+        private class RaceInjectingFactory : IDbContextFactory<ApplicationDbContext>
+        {
+            private readonly DbContextOptions<ApplicationDbContext> _options;
+            private bool _first = true;
+
+            public RaceInjectingFactory(DbContextOptions<ApplicationDbContext> options) => _options = options;
+
+            public ApplicationDbContext CreateDbContext()
+            {
+                if (_first)
+                {
+                    _first = false;
+                    return new RaceInjectingDbContext(_options);
+                }
+
+                return new ApplicationDbContext(_options);
+            }
+        }
+
         public AiSettingsServiceTests()
         {
             _connection = new SqliteConnection("DataSource=:memory:");
@@ -80,6 +125,23 @@ namespace JobApplicationManager.Tests
 
             await using var db = await _factory.CreateDbContextAsync();
             Assert.Equal(1, await db.AiSettings.CountAsync());
+        }
+
+        [Fact]
+        public async Task GetAsync_ConcurrentCreateRace_ReturnsWinnersRowWithoutThrowing()
+        {
+            var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlite(_connection).Options;
+            var raceFactory = new RaceInjectingFactory(options);
+            var service = new AiSettingsService(raceFactory, new FakeCurrentUser());
+
+            var settings = await service.GetAsync();
+
+            Assert.Equal(UserId, settings.UserId);
+
+            await using var db = await _factory.CreateDbContextAsync();
+            var rows = await db.AiSettings.Where(s => s.UserId == UserId).ToListAsync();
+            Assert.Single(rows);
+            Assert.Equal(rows[0].Id, settings.Id);
         }
 
         [Theory]
