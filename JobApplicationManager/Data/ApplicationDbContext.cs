@@ -20,6 +20,7 @@ namespace JobApplicationManager.Data
         public DbSet<StoredDocument> Documents => Set<StoredDocument>();
         public DbSet<AiSettings> AiSettings => Set<AiSettings>();
         public DbSet<ReviewRecord> ReviewRecords => Set<ReviewRecord>();
+        public DbSet<Article> Articles => Set<Article>();
 
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -146,6 +147,12 @@ namespace JobApplicationManager.Data
                 e.HasIndex(x => x.NextDueDate);
                 e.HasOne(x => x.Note).WithOne().HasForeignKey<ReviewRecord>(x => x.NoteId)
                     .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<Article>(e =>
+            {
+                e.HasIndex(x => x.Url).IsUnique();   // dedupe key for feed polling
+                e.HasIndex(x => x.Status);
             });
         }
     }

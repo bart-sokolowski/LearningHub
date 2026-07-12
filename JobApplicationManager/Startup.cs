@@ -83,6 +83,8 @@ namespace JobApplicationManager
             services.AddScoped<ToastService>();
             services.AddScoped<INotesPdfService, NotesPdfService>();
             services.AddHttpClient<IJobImportService, JobImportService>();
+            services.AddScoped<IArticlesService, ArticlesService>();
+            services.AddScoped<ConceptDraftService>();
         }
 
         public void Configure(WebApplication app)
