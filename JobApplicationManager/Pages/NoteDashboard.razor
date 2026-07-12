@@ -16,6 +16,7 @@
 @inject IJSRuntime JS
 @inject IContentAssistant Assistant
 @inject IAiSettingsService AiSettingsService
+@inject ConceptDraftService ConceptDraft
 
 <div class="form-container"> 
     <div class="form-wrapper">
@@ -465,6 +466,7 @@
     private string? newCategoryName;
     private Guid? newNoteCategoryId;
     private List<JobApplication> applications = new();
+    private string? pendingDraftBody;
 
     // Preview modal state
     private bool showPreviewModal;
@@ -487,11 +489,36 @@
 
         // /notes?newForApp={id} → open the create modal pre-linked to that application
         var query = new Uri(Navigation.Uri).Query;
-        var newForApp = System.Web.HttpUtility.ParseQueryString(query).Get("newForApp");
+        var queryParams = System.Web.HttpUtility.ParseQueryString(query);
+        var newForApp = queryParams.Get("newForApp");
         if (int.TryParse(newForApp, out var appId))
         {
             OpenCreateModal();
             newNote.JobApplicationId = appId;
+        }
+
+        // /notes?draft=1 → open the create modal prefilled from a pending ConceptDraft
+        // (set by Promote-to-Concept flows on other pages)
+        if (queryParams.Get("draft") == "1" && ConceptDraft.HasDraft)
+        {
+            // OpenCreateModal() resets newNote to a fresh instance, so call it first
+            // and prefill afterwards or the draft values get wiped.
+            OpenCreateModal();
+            newNote.Title = ConceptDraft.Title!;
+            newNote.Summary = ConceptDraft.Summary;
+            pendingDraftBody = ConceptDraft.BodyHtml;   // editor doesn't exist until modal renders
+            ConceptDraft.Clear();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (pendingDraftBody is not null && createEditor is not null)
+        {
+            var body = pendingDraftBody;
+            pendingDraftBody = null; // clear first: guarantees single injection even if SetHtmlAsync throws
+            await createEditor.SetHtmlAsync(body);
+            newNote.IsAiGenerated = true;
         }
     }
 
