@@ -1,0 +1,135 @@
+@page "/articles/import"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@using JobApplicationManager.Models.LearningHub
+@using JobApplicationManager.Services
+@inject IContentAssistant Assistant
+@inject IAiSettingsService AiSettingsService
+@inject ConceptDraftService ConceptDraft
+@inject NavigationManager Nav
+@inject ToastService ToastService
+
+<div class="form-container">
+    <div class="form-wrapper">
+        <div class="form-header">
+            <div class="header-content">
+                <h1 class="form-title">Import Article</h1>
+                <p class="form-subtitle">Fetch a URL or paste text, summarize it, then promote to a concept note</p>
+            </div>
+            <div class="header-decoration"></div>
+        </div>
+
+        <div class="form-section">
+            <h2 class="section-title">Source</h2>
+            <div class="form-field">
+                <label class="field-label">Article URL</label>
+                <input class="field-input" @bind="url" placeholder="https://…" />
+                <div class="form-actions">
+                    <button type="button" class="btn btn-primary" disabled="@(busy || string.IsNullOrWhiteSpace(url))" @onclick="FetchUrlAsync">
+                        @(busy ? "Working…" : "Fetch")
+                    </button>
+                </div>
+            </div>
+            <div class="form-field">
+                <label class="field-label">…or paste raw text</label>
+                <textarea class="field-input" rows="8" @bind="rawText"></textarea>
+            </div>
+        </div>
+
+        <div class="form-section">
+            @if (Assistant.IsConfigured)
+            {
+                <div class="form-actions">
+                    <button type="button" class="btn btn-primary" disabled="@(busy || string.IsNullOrWhiteSpace(rawText))" @onclick="SummarizeAsync">
+                        @(busy ? "Working…" : "Summarize")
+                    </button>
+                </div>
+            }
+            else
+            {
+                <p class="field-label">Configure a Gemini API key on the AI Settings page to enable summarization.</p>
+            }
+        </div>
+
+        @if (summary is not null)
+        {
+            <div class="form-section">
+                <h2 class="section-title">Review</h2>
+                <div class="form-field">
+                    <label class="field-label">Title</label>
+                    <input class="field-input" @bind="title" />
+                </div>
+                <div class="form-field">
+                    <label class="field-label">Summary (editable)</label>
+                    <textarea class="field-input" rows="6" @bind="summary"></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-primary" @onclick="Promote">Promote to Concept</button>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private const int MaxSummarizeChars = 40_000;
+
+    private string url = string.Empty;
+    private string rawText = string.Empty;
+    private string title = string.Empty;
+    private string? summary;
+    private bool busy;
+
+    private async Task FetchUrlAsync()
+    {
+        busy = true;
+        try
+        {
+            var reader = new SmartReader.Reader(url);
+            var article = await reader.GetArticleAsync();
+            if (!article.IsReadable)
+            {
+                ToastService.ShowError("Could not extract readable content from that URL.");
+                return;
+            }
+
+            title = article.Title ?? string.Empty;
+            rawText = article.TextContent;
+            ToastService.ShowSuccess($"Extracted {article.TextContent.Length} characters");
+        }
+        catch
+        {
+            ToastService.ShowError("Fetch failed. Check the URL and try again.");
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task SummarizeAsync()
+    {
+        busy = true;
+        try
+        {
+            var settings = await AiSettingsService.GetAsync();
+            var text = rawText.Length > MaxSummarizeChars ? rawText[..MaxSummarizeChars] : rawText;
+            summary = await Assistant.SummarizeArticleAsync(text, settings);
+            if (string.IsNullOrWhiteSpace(title)) title = "Untitled article";
+        }
+        catch
+        {
+            ToastService.ShowError("Summarization failed. Try again.");
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void Promote()
+    {
+        ConceptDraft.Set(title, summary, bodyHtml: null); // body left for Generate Body or manual writing
+        Nav.NavigateTo("/notes?draft=1");
+    }
+}
