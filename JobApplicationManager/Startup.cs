@@ -79,6 +79,7 @@ namespace JobApplicationManager
             services.AddScoped<ICategoryService, CategoryService>();
             services.AddScoped<ILinkedNotesService, LinkedNotesService>();
             services.AddScoped<IAiSettingsService, AiSettingsService>();
+            services.AddScoped<IReviewService, ReviewService>();
             services.AddScoped<ToastService>();
             services.AddScoped<INotesPdfService, NotesPdfService>();
             services.AddHttpClient<IJobImportService, JobImportService>();

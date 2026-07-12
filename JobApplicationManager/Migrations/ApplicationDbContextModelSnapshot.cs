@@ -405,6 +405,43 @@ namespace JobApplicationManager.Migrations
                     b.ToTable("Notes");
                 });
 
+            modelBuilder.Entity("JobApplicationManager.Models.LearningHub.ReviewRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ConfidenceScore")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("EaseFactor")
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("IntervalDays")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastReviewedDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("NextDueDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("NoteId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Repetitions")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NextDueDate");
+
+                    b.HasIndex("NoteId")
+                        .IsUnique();
+
+                    b.ToTable("ReviewRecords");
+                });
+
             modelBuilder.Entity("JobApplicationManager.Models.ScheduledEvent", b =>
                 {
                     b.Property<int>("Id")
@@ -688,6 +725,17 @@ namespace JobApplicationManager.Migrations
                         .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("JobApplicationManager.Models.LearningHub.ReviewRecord", b =>
+                {
+                    b.HasOne("JobApplicationManager.Models.LearningHub.Note", "Note")
+                        .WithOne()
+                        .HasForeignKey("JobApplicationManager.Models.LearningHub.ReviewRecord", "NoteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Note");
                 });
 
             modelBuilder.Entity("JobApplicationManager.Models.ScheduledEvent", b =>

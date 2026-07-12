@@ -19,6 +19,7 @@ namespace JobApplicationManager.Data
         public DbSet<LinkedNote> LinkedNotes => Set<LinkedNote>();
         public DbSet<StoredDocument> Documents => Set<StoredDocument>();
         public DbSet<AiSettings> AiSettings => Set<AiSettings>();
+        public DbSet<ReviewRecord> ReviewRecords => Set<ReviewRecord>();
 
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -137,6 +138,14 @@ namespace JobApplicationManager.Data
                     .WithMany(n => n.LinkedTo)
                     .HasForeignKey(l => l.TargetNoteId)
                     .OnDelete(DeleteBehavior.NoAction);
+            });
+
+            modelBuilder.Entity<ReviewRecord>(e =>
+            {
+                e.HasIndex(x => x.NoteId).IsUnique();
+                e.HasIndex(x => x.NextDueDate);
+                e.HasOne(x => x.Note).WithOne().HasForeignKey<ReviewRecord>(x => x.NoteId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
         }
     }
