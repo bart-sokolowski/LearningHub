@@ -24,8 +24,16 @@ namespace JobApplicationManager.Services
 
             var created = new AiSettings { Id = Guid.NewGuid(), UserId = userId };
             db.AiSettings.Add(created);
-            await db.SaveChangesAsync();
-            return created;
+            try
+            {
+                await db.SaveChangesAsync();
+                return created;
+            }
+            catch (DbUpdateException)
+            {
+                // ponytail: lost the create race to a concurrent first call — re-fetch the winner's row.
+                return await db.AiSettings.AsNoTracking().FirstAsync(s => s.UserId == userId);
+            }
         }
 
         public async Task SaveAsync(AiSettings settings)
