@@ -1,0 +1,138 @@
+@page "/digest/{Id:guid}"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@using JobApplicationManager.Models.LearningHub
+@using JobApplicationManager.Services
+@inject IArticlesService Articles
+@inject ConceptDraftService ConceptDraft
+@inject NavigationManager Nav
+@inject ToastService ToastService
+
+<PageTitle>@(article?.Title ?? "Article")</PageTitle>
+
+<div class="form-container">
+    <div class="form-wrapper">
+        @if (isLoading)
+        {
+            <div class="loading-state">
+                <div class="spinner"></div>
+                <p>Loading article...</p>
+            </div>
+        }
+        else if (article is null)
+        {
+            <div class="application-form">
+                <div class="empty-state">
+                    <div class="empty-icon">&mdash;</div>
+                    <h3 class="empty-title">Article not found</h3>
+                    <p class="empty-text">It may have been removed from the digest.</p>
+                    <a class="btn btn-secondary" href="/digest">Back to digest</a>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="form-header">
+                <div class="header-content">
+                    <h1 class="form-title">@article.Title</h1>
+                    <p class="form-subtitle">
+                        @article.SourceName &middot; @article.PublishedDate.ToLocalTime().ToString("d MMM yyyy")
+                    </p>
+                </div>
+                <div class="header-decoration"></div>
+            </div>
+
+            <div class="application-form">
+                <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-bottom:1.5rem;">
+                    @if (article.AutoCategory is not null)
+                    {
+                        <span class="status-badge">@article.AutoCategory</span>
+                    }
+                    @if (article.Status == ArticleStatus.Saved)
+                    {
+                        <span class="status-badge">saved</span>
+                    }
+                    @if (article.Status == ArticleStatus.Promoted)
+                    {
+                        <span class="status-badge">promoted</span>
+                    }
+                    <a class="website-link" href="@article.Url" target="_blank" rel="noopener">Read original ↗</a>
+                </div>
+
+                <div class="form-section">
+                    <h2 class="section-title">Summary</h2>
+                    <p style="white-space:pre-wrap; line-height:1.7; color:var(--gray-700);">@article.Summary</p>
+                </div>
+
+                <div class="form-actions">
+                    <a class="btn btn-secondary" href="/digest">Back to digest</a>
+                    <button class="btn btn-secondary" disabled="@busy" @onclick="SaveAsync">Save for later</button>
+                    <button class="btn btn-secondary" style="border-color:var(--danger); color:var(--danger);" disabled="@busy" @onclick="DismissAsync">Dismiss</button>
+                    <button class="btn btn-primary" disabled="@busy" @onclick="PromoteAsync">Promote to Concept</button>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private Article? article;
+    private bool isLoading = true;
+    private bool busy;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        isLoading = true;
+        article = await Articles.GetAsync(Id);
+        isLoading = false;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            await Articles.SetStatusAsync(article!.Id, ArticleStatus.Saved);
+            article = await Articles.GetAsync(Id);
+            ToastService.ShowSuccess("Article saved.");
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task DismissAsync()
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            await Articles.SetStatusAsync(article!.Id, ArticleStatus.Dismissed);
+            Nav.NavigateTo("/digest");
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task PromoteAsync()
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            await Articles.SetStatusAsync(article!.Id, ArticleStatus.Promoted);
+            ConceptDraft.Set(article!.Title, article.Summary, bodyHtml: null);
+            Nav.NavigateTo("/notes?draft=1");
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

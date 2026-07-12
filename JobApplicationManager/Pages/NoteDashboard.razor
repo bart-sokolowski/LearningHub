@@ -165,19 +165,13 @@
                 <DataAnnotationsValidator />
                 <ValidationSummary />
 
-                <div class="form-grid" style="gap: 1rem;">
+                <div class="form-grid">
                     <div class="form-field">
                         <label class="field-label required">Title</label>
                         <InputText class="field-input" @bind-Value="newNote.Title" />
                     </div>
                     <div class="form-field">
                         <label class="field-label required">Category</label>
-                        <div class="checkbox-group" style="margin-bottom: 0.5rem;">
-                            <label class="checkbox-label">
-                                <InputCheckbox @bind-Value="createNewCategory" />
-                                <span>Create new category</span>
-                            </label>
-                        </div>
                         @if (createNewCategory)
                         {
                             <InputText class="field-input" @bind-Value="newCategoryName" placeholder="New category name" />
@@ -192,32 +186,39 @@
                                 }
                             </InputSelect>
                         }
+                        <label class="checkbox-label" style="margin-top: 0.5rem;">
+                            <InputCheckbox @bind-Value="createNewCategory" />
+                            <span>Create new category</span>
+                        </label>
                     </div>
                     <div class="form-field full-width">
                         <label class="field-label">Short description</label>
                         <InputText class="field-input" @bind-Value="newNote.Summary" placeholder="One or two sentences in your own words" />
                     </div>
                     <div class="form-field full-width">
-                        <label class="checkbox-label">
-                            <InputCheckbox @bind-Value="newNote.RequireRecall" />
-                            <span>Active recall: make me write my own explanation before revealing the body</span>
-                        </label>
-                    </div>
-                    <div class="form-field full-width">
-                        <label class="field-label required">Description</label>
-                        @if (Assistant.IsConfigured)
-                        {
-                            <button type="button" class="action-btn secondary" style="margin-bottom: 0.5rem;"
-                                    disabled="@(generating || string.IsNullOrWhiteSpace(newNote.Title))"
-                                    @onclick="GenerateBodyAsync">
-                                @(generating ? "Generating…" : "✨ Generate Body")
-                            </button>
-                        }
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem; flex-wrap:wrap; gap:0.5rem;">
+                            <label class="field-label" style="margin-bottom:0;">Description <span class="optional-hint">(optional)</span></label>
+                            @if (Assistant.IsConfigured)
+                            {
+                                <button type="button" class="action-btn secondary"
+                                        disabled="@(generating || string.IsNullOrWhiteSpace(newNote.Title))"
+                                        @onclick="GenerateBodyAsync">
+                                    @(generating ? "Generating…" : "✨ Generate Body")
+                                </button>
+                            }
+                        </div>
                         <RichTextEditor @ref="createEditor"
                                         LinkableNotes="LinkOptionsFor(null)"
                                         InitialHtml="@(pendingDraftBody ?? "")"
                                         Placeholder="Write your note — type [[ to link another note..." />
                         <span class="field-hint">Tip: type <strong>[[</strong> to link another note inline.</span>
+                        @if (Assistant.IsConfigured)
+                        {
+                            <label class="checkbox-label" style="margin-top: 0.5rem;">
+                                <InputCheckbox @bind-Value="generateBodyOnSave" />
+                                <span>✨ Left empty? Generate the description with AI when saving</span>
+                            </label>
+                        }
                     </div>
                     <div class="form-field">
                         <label class="field-label">Accent Color</label>
@@ -246,16 +247,20 @@
                         </InputSelect>
                     </div>
                     <div class="form-field">
-                        <label class="field-label">Flashcard</label>
+                        <label class="field-label">Options</label>
                         <label class="checkbox-label">
                             <InputCheckbox @bind-Value="newNote.IsFlashcard" />
-                            <span>Reviewable: title = question, body = answer</span>
+                            <span>Flashcard: title = question, body = answer</span>
+                        </label>
+                        <label class="checkbox-label" style="margin-top: 0.4rem;">
+                            <InputCheckbox @bind-Value="newNote.RequireRecall" />
+                            <span>Active recall: write my own explanation before reveal</span>
                         </label>
                     </div>
                     <div class="form-field full-width">
                         <div class="form-actions">
                             <button class="btn btn-secondary" type="button" @onclick="CloseCreateModal">Cancel</button>
-                            <button class="btn btn-primary" type="submit">Save Note</button>
+                            <button class="btn btn-primary" type="submit" disabled="@creatingNote">@(creatingNote ? "Saving…" : "Save Note")</button>
                         </div>
                     </div>
                 </div>
@@ -463,6 +468,8 @@
     private RichTextEditor? editEditor;
     private bool generating;
     private bool generatingEdit;
+    private bool generateBodyOnSave;
+    private bool creatingNote;
     private bool createNewCategory;
     private string? newCategoryName;
     private Guid? newNoteCategoryId;
@@ -595,6 +602,7 @@
         newCategoryName = null;
         newNoteCategoryId = null;
         pendingDraftBody = null;
+        generateBodyOnSave = false;
     }
 
     private void CloseCreateModal() => showCreateModal = false;
@@ -626,14 +634,42 @@
 
     private async Task CreateNoteAsync()
     {
+        if (creatingNote) return;
+        creatingNote = true;
+        try
+        {
+            await CreateNoteCoreAsync();
+        }
+        finally
+        {
+            creatingNote = false;
+        }
+    }
+
+    private async Task CreateNoteCoreAsync()
+    {
         if (createEditor != null)
         {
             newNote.Description = await createEditor.GetHtmlAsync();
         }
-        if (HtmlText.IsEmpty(newNote.Description))
+
+        // Description is optional; if left empty and the user opted in, generate it with AI at save time.
+        if (HtmlText.IsEmpty(newNote.Description) && generateBodyOnSave && Assistant.IsConfigured)
         {
-            ToastService.ShowError("Please write a description.");
-            return;
+            try
+            {
+                var settings = await AiSettingsService.GetAsync();
+                var html = await Assistant.GenerateConceptBodyAsync(
+                    newNote.Title, newNote.Summary ?? string.Empty, settings);
+                newNote.Description = JobApplicationManager.Services.NotesService.Sanitize(html);
+                newNote.IsAiGenerated = true;
+                newNote.WasEdited = false;
+            }
+            catch (Exception)
+            {
+                ToastService.ShowError("AI generation failed — note was not saved. Try again or save without AI.");
+                return;
+            }
         }
 
         if (createNewCategory)

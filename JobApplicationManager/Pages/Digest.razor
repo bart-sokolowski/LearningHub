@@ -4,7 +4,6 @@
 @using JobApplicationManager.Models.LearningHub
 @using JobApplicationManager.Services
 @inject IArticlesService Articles
-@inject ConceptDraftService ConceptDraft
 @inject NavigationManager Nav
 
 <div class="form-container">
@@ -70,11 +69,10 @@
                                     </div>
                                 </div>
                                 <div class="card-body">
-                                    <p>@a.Summary</p>
+                                    <p>@Preview(a.Summary)</p>
                                 </div>
                                 <div class="card-actions">
-                                    <button class="action-btn primary" disabled="@busyIds.Contains(a.Id)" @onclick="() => PromoteAsync(a)">Promote to Concept</button>
-                                    <button class="action-btn secondary" disabled="@busyIds.Contains(a.Id)" @onclick="() => SetStatusAsync(a, ArticleStatus.Saved)">Save</button>
+                                    <button class="action-btn primary" @onclick="@(() => Nav.NavigateTo($"/digest/{a.Id}"))">View details</button>
                                     <button class="action-btn danger" disabled="@busyIds.Contains(a.Id)" @onclick="() => SetStatusAsync(a, ArticleStatus.Dismissed)">Dismiss</button>
                                 </div>
                             </div>
@@ -121,18 +119,13 @@
         }
     }
 
-    private async Task PromoteAsync(Article a)
+    // Card previews are clipped; the full summary lives on /digest/{id}.
+    private static string Preview(string summary)
     {
-        if (!busyIds.Add(a.Id)) return;
-        try
-        {
-            await Articles.SetStatusAsync(a.Id, ArticleStatus.Promoted);
-            ConceptDraft.Set(a.Title, a.Summary, bodyHtml: null);
-            Nav.NavigateTo("/notes?draft=1");
-        }
-        finally
-        {
-            busyIds.Remove(a.Id);
-        }
+        const int max = 240;
+        if (summary.Length <= max) return summary;
+        var cut = summary[..max];
+        var lastSpace = cut.LastIndexOf(' ');
+        return (lastSpace > 0 ? cut[..lastSpace] : cut) + "…";
     }
 }

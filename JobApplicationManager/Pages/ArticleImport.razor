@@ -19,55 +19,54 @@
             <div class="header-decoration"></div>
         </div>
 
-        <div class="form-section">
-            <h2 class="section-title">Source</h2>
-            <div class="form-field">
-                <label class="field-label">Article URL</label>
-                <input class="field-input" @bind="url" placeholder="https://…" />
-                <div class="form-actions">
-                    <button type="button" class="btn btn-primary" disabled="@(busy || string.IsNullOrWhiteSpace(url))" @onclick="FetchUrlAsync">
-                        @(busy ? "Working…" : "Fetch")
-                    </button>
-                </div>
-            </div>
-            <div class="form-field">
-                <label class="field-label">…or paste raw text</label>
-                <textarea class="field-input" rows="8" @bind="rawText"></textarea>
-            </div>
-        </div>
-
-        <div class="form-section">
-            @if (Assistant.IsConfigured)
-            {
-                <div class="form-actions">
-                    <button type="button" class="btn btn-primary" disabled="@(busy || string.IsNullOrWhiteSpace(rawText))" @onclick="SummarizeAsync">
-                        @(busy ? "Working…" : "Summarize")
-                    </button>
-                </div>
-            }
-            else
-            {
-                <p class="field-label">Configure a Gemini API key on the AI Settings page to enable summarization.</p>
-            }
-        </div>
-
-        @if (summary is not null)
-        {
+        <div class="application-form">
             <div class="form-section">
-                <h2 class="section-title">Review</h2>
+                <h2 class="section-title">Source</h2>
                 <div class="form-field">
-                    <label class="field-label">Title</label>
-                    <input class="field-input" @bind="title" />
+                    <label class="field-label">Article URL</label>
+                    <div style="display:flex; gap:0.75rem; align-items:stretch;">
+                        <input class="field-input" style="flex:1;" @bind="url" placeholder="https://…" />
+                        <button type="button" class="btn btn-primary" disabled="@(busy || string.IsNullOrWhiteSpace(url))" @onclick="FetchUrlAsync">
+                            @(busy ? "Working…" : "Fetch")
+                        </button>
+                    </div>
                 </div>
-                <div class="form-field">
-                    <label class="field-label">Summary (editable)</label>
-                    <textarea class="field-input" rows="6" @bind="summary"></textarea>
+                <div class="form-field" style="margin-top:1.25rem;">
+                    <label class="field-label">…or paste raw text</label>
+                    <textarea class="field-input" rows="8" @bind="rawText"></textarea>
                 </div>
-                <div class="form-actions">
-                    <button type="button" class="btn btn-primary" @onclick="Promote">Promote to Concept</button>
+                <div style="margin-top:1.25rem;">
+                    @if (Assistant.IsConfigured)
+                    {
+                        <button type="button" class="btn btn-primary" disabled="@(busy || string.IsNullOrWhiteSpace(rawText))" @onclick="SummarizeAsync">
+                            @(busy ? "Working…" : "Summarize")
+                        </button>
+                    }
+                    else
+                    {
+                        <p class="field-label">Configure a Gemini API key on the AI Settings page to enable summarization.</p>
+                    }
                 </div>
             </div>
-        }
+
+            @if (summary is not null)
+            {
+                <div class="form-section">
+                    <h2 class="section-title">Review</h2>
+                    <div class="form-field">
+                        <label class="field-label">Title</label>
+                        <input class="field-input" @bind="title" />
+                    </div>
+                    <div class="form-field" style="margin-top:1.25rem;">
+                        <label class="field-label">Summary (editable)</label>
+                        <textarea class="field-input" rows="6" @bind="summary"></textarea>
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" class="btn btn-primary" @onclick="Promote">Promote to Concept</button>
+                    </div>
+                </div>
+            }
+        </div>
     </div>
 </div>
 
