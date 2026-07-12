@@ -85,6 +85,9 @@ namespace JobApplicationManager
             services.AddHttpClient<IJobImportService, JobImportService>();
             services.AddScoped<IArticlesService, ArticlesService>();
             services.AddScoped<ConceptDraftService>();
+            services.AddHttpClient("feeds", c =>
+                c.DefaultRequestHeaders.UserAgent.ParseAdd("LearningHub/1.0 (personal RSS reader)"));  // Reddit rejects blank UAs
+            services.AddHostedService<FeedIngestionService>();
         }
 
         public void Configure(WebApplication app)
