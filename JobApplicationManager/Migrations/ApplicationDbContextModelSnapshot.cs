@@ -246,6 +246,49 @@ namespace JobApplicationManager.Migrations
                     b.ToTable("JobApplications");
                 });
 
+            modelBuilder.Entity("JobApplicationManager.Models.LearningHub.AiSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ArticleSummaryLength")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AudienceLevel")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ConceptBodyLength")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("DefaultCodeLanguage")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IncludeCodeExamples")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IncludeRealWorldContext")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ResponseStyle")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("Temperature")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("AiSettings");
+                });
+
             modelBuilder.Entity("JobApplicationManager.Models.LearningHub.Category", b =>
                 {
                     b.Property<Guid>("Id")
@@ -576,6 +619,14 @@ namespace JobApplicationManager.Migrations
                         .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("JobApplicationManager.Models.LearningHub.AiSettings", b =>
+                {
+                    b.HasOne("JobApplicationManager.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("JobApplicationManager.Models.LearningHub.Category", b =>

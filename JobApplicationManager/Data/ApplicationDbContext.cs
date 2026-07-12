@@ -18,6 +18,7 @@ namespace JobApplicationManager.Data
         public DbSet<Category> Categories => Set<Category>();
         public DbSet<LinkedNote> LinkedNotes => Set<LinkedNote>();
         public DbSet<StoredDocument> Documents => Set<StoredDocument>();
+        public DbSet<AiSettings> AiSettings => Set<AiSettings>();
 
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -90,6 +91,15 @@ namespace JobApplicationManager.Data
                 entity.HasIndex(c => c.UserId);
                 entity.Property(c => c.CategoryName).HasMaxLength(150).IsRequired();
                 entity.Property(c => c.CreatedDateTime).IsRequired();
+            });
+
+            modelBuilder.Entity<AiSettings>(e =>
+            {
+                e.HasIndex(x => x.UserId).IsUnique();
+                e.HasOne<ApplicationUser>()
+                    .WithMany()
+                    .HasForeignKey(x => x.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
 
             modelBuilder.Entity<Note>(entity =>
