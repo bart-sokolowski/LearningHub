@@ -1,0 +1,138 @@
+@page "/ai-settings"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@using JobApplicationManager.Models.LearningHub
+@using JobApplicationManager.Services
+@using Microsoft.AspNetCore.Components.Forms
+@inject IAiSettingsService SettingsService
+@inject ToastService ToastService
+
+<div class="form-container">
+    <div class="form-wrapper">
+        <div class="form-header">
+            <div class="header-content">
+                <h1 class="form-title">AI Settings</h1>
+                <p class="form-subtitle">Controls how AI-generated concepts, summaries, and answers are written</p>
+            </div>
+            <div class="header-decoration"></div>
+        </div>
+
+        @if (settings is null)
+        {
+            <div class="loading-state">
+                <div class="spinner"></div>
+                <p>Loading...</p>
+            </div>
+        }
+        else
+        {
+            <EditForm Model="settings" OnValidSubmit="SaveAsync">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <div class="form-section">
+                    <h2 class="section-title">Content Length</h2>
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label class="field-label">Concept body length</label>
+                            <div class="select-wrapper">
+                                <InputSelect @bind-Value="settings.ConceptBodyLength" class="field-select">
+                                    @foreach (var v in Enum.GetValues<LengthPreset>())
+                                    {
+                                        <option value="@v">@v</option>
+                                    }
+                                </InputSelect>
+                                <span class="select-arrow">▼</span>
+                            </div>
+                        </div>
+                        <div class="form-field">
+                            <label class="field-label">Article summary length</label>
+                            <div class="select-wrapper">
+                                <InputSelect @bind-Value="settings.ArticleSummaryLength" class="field-select">
+                                    @foreach (var v in Enum.GetValues<LengthPreset>())
+                                    {
+                                        <option value="@v">@v</option>
+                                    }
+                                </InputSelect>
+                                <span class="select-arrow">▼</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h2 class="section-title">Tone & Audience</h2>
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label class="field-label">Response style</label>
+                            <div class="select-wrapper">
+                                <InputSelect @bind-Value="settings.ResponseStyle" class="field-select">
+                                    @foreach (var v in Enum.GetValues<ResponseStyle>())
+                                    {
+                                        <option value="@v">@v</option>
+                                    }
+                                </InputSelect>
+                                <span class="select-arrow">▼</span>
+                            </div>
+                        </div>
+                        <div class="form-field">
+                            <label class="field-label">Audience level</label>
+                            <div class="select-wrapper">
+                                <InputSelect @bind-Value="settings.AudienceLevel" class="field-select">
+                                    @foreach (var v in Enum.GetValues<AudienceLevel>())
+                                    {
+                                        <option value="@v">@v</option>
+                                    }
+                                </InputSelect>
+                                <span class="select-arrow">▼</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h2 class="section-title">Code & Context</h2>
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label class="field-label">
+                                <input type="checkbox" @bind="settings.IncludeCodeExamples" /> Include code examples
+                            </label>
+                            <input class="field-input" @bind="settings.DefaultCodeLanguage" placeholder="csharp" disabled="@(!settings.IncludeCodeExamples)" />
+                        </div>
+                        <div class="form-field">
+                            <label class="field-label">
+                                <input type="checkbox" @bind="settings.IncludeRealWorldContext" /> Include real-world / interview context
+                            </label>
+                        </div>
+                        <div class="form-field full-width">
+                            <label class="field-label">Creativity (temperature): @settings.Temperature.ToString("0.0")</label>
+                            <input type="range" min="0" max="2" step="0.1" @bind="settings.Temperature" @bind:event="oninput" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary" disabled="@isSaving">
+                        @(isSaving ? "Saving..." : "Save")
+                    </button>
+                </div>
+            </EditForm>
+        }
+    </div>
+</div>
+
+@code {
+    private AiSettings? settings;
+    private bool isSaving;
+
+    protected override async Task OnInitializedAsync() => settings = await SettingsService.GetAsync();
+
+    private async Task SaveAsync()
+    {
+        if (settings is null) return;
+        isSaving = true;
+        await SettingsService.SaveAsync(settings);
+        isSaving = false;
+        ToastService.ShowSuccess("AI settings saved");
+    }
+}
