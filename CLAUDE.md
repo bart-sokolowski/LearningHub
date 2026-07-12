@@ -137,8 +137,19 @@ Custom utility classes in `wwwroot/app.css` using CSS variables (`--primary`, `-
 ### Wiki-links & note graph
 - Type `[[` in any `RichTextEditor` to autocomplete-link notes; inserts `<a href="/notes/{guid}">`.
 - `NotesService` parses those hrefs on save and creates `LinkedNote` rows **additively** (never deletes — link removal stays explicit via NoteDetails chips).
-- `/notes/graph` renders Cytoscape (CDN) via `js/notes-graph.js`; `/notes/review` is the flashcard deck (`Note.IsFlashcard`).
+- `/notes/graph` renders Cytoscape (CDN) via `js/notes-graph.js`.
+- `/notes/review` is the SM-2 spaced-repetition queue (`IReviewService.GetDueAsync`), not flashcard-flagged notes: each `Note` has a `ReviewRecord` (`EaseFactor`, `IntervalDays`, `Repetitions`, `NextDueDate`); rating a card 1-5 via `RecordReviewAsync` recomputes the SM-2 schedule. `GetDashboardAsync` feeds a due-today + per-category confidence dashboard.
 - `/notes?newForApp={appId}` opens the create modal pre-linked to that application.
+- `/notes?draft=1` opens the create modal prefilled from `ConceptDraftService` (title/summary/body set by another page's "Save as Concept" / promote flow, then cleared after use); if `newForApp` is also present it wins (checked first in `NoteDashboard.OnInitializedAsync`).
+
+### Gemini content assistant (second AI surface)
+- `IContentAssistant` (impl `GeminiContentAssistant`) is a separate AI surface from the Claude-backed `IAiService` above — used for note-body generation, article summarization, and quick-ask. Key: `Gemini:ApiKey` config / `GEMINI_API_KEY` env. Every call site gates on `Assistant.IsConfigured` (hides buttons/UI, same pattern as `IAiService`).
+- `/ai-settings` — per-user `AiSettings` (via `IAiSettingsService`) consumed by all `IContentAssistant` calls.
+- `/articles/import` — paste a URL/text, `SmartReader` extracts article content, `IContentAssistant.SummarizeArticleAsync` produces a note draft.
+- `/digest` — reads ingested feed items for a digest view.
+- `FeedIngestionService` — hosted background service; polls RSS/Atom sources from the `Feeds` config section (`PollHours`, `MaxItemsPerSourcePerPoll`, `Sources[]`).
+- Quick-ask panel (`Components/Shared/QuickAskPanel.razor`) — floating session-only Q&A widget (`IContentAssistant.AnswerQuickQuestionAsync`), answers sanitized via `NotesService.Sanitize` before render; "Save as Concept" routes through `ConceptDraftService` to `/notes?draft=1`.
+- **AngleSharp version conflict**: `HtmlSanitizer` pins AngleSharp 0.17, `SmartReader` pulls AngleSharp 1.4 — CSS-property sanitization crosses into `AngleSharp.Css`. Covered by a tripwire test in `NotesServiceTests` (inline `style` survives, `<script>`/`onerror` stripped); if that test starts failing after a package bump, check for an AngleSharp version mismatch first.
 
 ### Tests
 `JobApplicationManager.Tests` (xUnit): run `dotnet test JobApplicationManager.Tests`. DB tests use in-memory SQLite; a seeded `AspNetUsers` row is required (FK on `UserId`).

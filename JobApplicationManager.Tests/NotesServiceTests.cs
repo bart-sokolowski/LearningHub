@@ -151,5 +151,23 @@ namespace JobApplicationManager.Tests
 
             Assert.True(updated.IsAiGenerated);
         }
+
+        [Fact]
+        public void Sanitize_KeepsAllowedInlineStyles_StripsScriptsAndEventHandlers()
+        {
+            var input = "<p style=\"color:red;background-color:yellow\">hello</p>" +
+                        "<script>alert(1)</script>" +
+                        "<img src=x onerror=alert(1)>";
+
+            var result = NotesService.Sanitize(input);
+
+            // AngleSharp.Css normalizes values (e.g. color:red -> rgba(255, 0, 0, 1)); assert the
+            // properties survive sanitization at all, not their exact serialized form.
+            Assert.Contains("color:", result);
+            Assert.Contains("background-color:", result);
+            Assert.DoesNotContain("<script", result, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("alert(1)", result);
+            Assert.DoesNotContain("onerror", result, StringComparison.OrdinalIgnoreCase);
+        }
     }
 }

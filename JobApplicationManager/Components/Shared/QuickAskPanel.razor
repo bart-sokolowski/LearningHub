@@ -35,7 +35,7 @@
             <div class="quick-ask-input">
                 <input class="field-input" @bind="question" @bind:event="oninput"
                        placeholder="e.g. syntax for C# pattern matching"
-                       @onkeyup="@(e => { if (e.Key == "Enter") { _ = AskAsync(); } })" />
+                       @onkeyup="@(async e => { if (e.Key == "Enter") await AskAsync(); })" />
                 <button class="action-btn primary" disabled="@(busy || string.IsNullOrWhiteSpace(question))"
                         @onclick="AskAsync">Ask</button>
             </div>

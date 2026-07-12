@@ -357,7 +357,7 @@
                 editNote.Title, editNote.Summary ?? string.Empty, settings);
             if (editEditor != null)
             {
-                await editEditor.SetHtmlAsync(html);
+                await editEditor.SetHtmlAsync(JobApplicationManager.Services.NotesService.Sanitize(html));
             }
             editNote.IsAiGenerated = true;
             editNote.WasEdited = false;

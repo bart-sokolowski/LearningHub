@@ -500,7 +500,7 @@
 
         // /notes?draft=1 → open the create modal prefilled from a pending ConceptDraft
         // (set by Promote-to-Concept flows on other pages)
-        // draft wins if both newForApp and draft=1 are present.
+        // newForApp wins if both newForApp and draft=1 are present (it's checked first, above).
         else if (queryParams.Get("draft") == "1" && ConceptDraft.HasDraft)
         {
             // OpenCreateModal() resets newNote to a fresh instance, so call it first
@@ -609,7 +609,7 @@
                 newNote.Title, newNote.Summary ?? string.Empty, settings);
             if (createEditor != null)
             {
-                await createEditor.SetHtmlAsync(html);
+                await createEditor.SetHtmlAsync(JobApplicationManager.Services.NotesService.Sanitize(html));
             }
             newNote.IsAiGenerated = true;
             newNote.WasEdited = false;
@@ -715,7 +715,7 @@
                 editNote.Title, editNote.Summary ?? string.Empty, settings);
             if (editEditor != null)
             {
-                await editEditor.SetHtmlAsync(html);
+                await editEditor.SetHtmlAsync(JobApplicationManager.Services.NotesService.Sanitize(html));
             }
             editNote.IsAiGenerated = true;
             editNote.WasEdited = false;
