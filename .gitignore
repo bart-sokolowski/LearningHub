@@ -366,3 +366,5 @@ App_Data/
 
 # SQLite database (local user data)
 JobApplicationManager/jobapps.db*
+.playwright-mcp/
+.superpowers/
