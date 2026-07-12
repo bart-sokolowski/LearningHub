@@ -188,8 +188,12 @@ namespace JobApplicationManager.Services
             if (existing == null) return note;
 
             var sanitizedDescription = Sanitizer.Sanitize(note.Description ?? "");
-            if (existing.IsAiGenerated && existing.Description != sanitizedDescription)
+            // ponytail: compare plain text, not raw HTML - Quill's load->getSemanticHTML()
+            // round trip can re-serialize markup non-identically without a real content edit.
+            // Ceiling: formatting-only edits won't flip WasEdited - acceptable, provenance is about content.
+            if (existing.IsAiGenerated && HtmlText.ToPlainText(existing.Description) != HtmlText.ToPlainText(sanitizedDescription))
                 existing.WasEdited = true;
+            if (note.IsAiGenerated) existing.IsAiGenerated = true;
 
             existing.Title = note.Title;
             existing.Description = sanitizedDescription;

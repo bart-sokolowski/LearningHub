@@ -96,5 +96,60 @@ namespace JobApplicationManager.Tests
             Assert.False(updated.WasEdited);
             Assert.False(updated.IsAiGenerated);
         }
+
+        [Fact]
+        public async Task UpdateAsync_AiGeneratedNote_BodyUnchanged_DoesNotSetWasEdited()
+        {
+            var created = await _service.CreateAsync(new Note
+            {
+                Id = Guid.NewGuid(),
+                Title = "Concept",
+                Description = "<p>original</p>",
+                CategoryId = _categoryId,
+                IsAiGenerated = true
+            });
+
+            created.Description = "<p>original</p>";
+            var updated = await _service.UpdateAsync(created);
+
+            Assert.False(updated.WasEdited);
+        }
+
+        [Fact]
+        public async Task UpdateAsync_AiGeneratedNote_SameTextDifferentHtmlFormatting_DoesNotSetWasEdited()
+        {
+            var created = await _service.CreateAsync(new Note
+            {
+                Id = Guid.NewGuid(),
+                Title = "Concept",
+                Description = "<p>hello world</p>",
+                CategoryId = _categoryId,
+                IsAiGenerated = true
+            });
+
+            created.Description = "<p>hello <strong>world</strong></p>";
+            var updated = await _service.UpdateAsync(created);
+
+            Assert.False(updated.WasEdited);
+        }
+
+        [Fact]
+        public async Task UpdateAsync_EditModalGeneratesBody_SetsIsAiGenerated()
+        {
+            var created = await _service.CreateAsync(new Note
+            {
+                Id = Guid.NewGuid(),
+                Title = "Note",
+                Description = "<p>manual</p>",
+                CategoryId = _categoryId,
+                IsAiGenerated = false
+            });
+
+            created.Description = "<p>ai generated body</p>";
+            created.IsAiGenerated = true;
+            var updated = await _service.UpdateAsync(created);
+
+            Assert.True(updated.IsAiGenerated);
+        }
     }
 }
