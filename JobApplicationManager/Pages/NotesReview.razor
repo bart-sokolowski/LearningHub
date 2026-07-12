@@ -118,7 +118,7 @@
                             @for (var q = 1; q <= 5; q++)
                             {
                                 var quality = q;
-                                <button class="action-btn secondary" @onclick="() => RateAsync(quality)">@quality</button>
+                                <button class="action-btn secondary" @onclick="() => RateAsync(quality)" disabled="@rating">@quality</button>
                             }
                         </div>
                     }
@@ -135,6 +135,7 @@
     private Note? current;
     private bool revealed;
     private string attempt = string.Empty;
+    private bool rating;
 
     protected override async Task OnInitializedAsync()
     {
@@ -153,9 +154,18 @@
 
     private async Task RateAsync(int quality)
     {
+        if (rating) return;
         if (current is null) return;
-        await ReviewService.RecordReviewAsync(current.Id, quality);
-        dashboard = await ReviewService.GetDashboardAsync();
-        Advance();
+        rating = true;
+        try
+        {
+            await ReviewService.RecordReviewAsync(current.Id, quality);
+            dashboard = await ReviewService.GetDashboardAsync();
+            Advance();
+        }
+        finally
+        {
+            rating = false;
+        }
     }
 }
