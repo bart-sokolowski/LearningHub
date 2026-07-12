@@ -1,0 +1,83 @@
+@* Session-only Q&A widget: nothing persisted unless "Save as Concept" is used. *@
+@using JobApplicationManager.Services
+@inject IContentAssistant Assistant
+@inject IAiSettingsService AiSettingsService
+@inject ConceptDraftService ConceptDraft
+@inject NavigationManager Nav
+
+@if (Assistant.IsConfigured)
+{
+    <button class="quick-ask-fab" title="Quick AI ask" @onclick="() => open = !open">✨</button>
+
+    @if (open)
+    {
+        <div class="quick-ask-panel">
+            <div class="quick-ask-header">
+                <strong>Quick Ask</strong>
+                <span class="quick-ask-hint">session only — not saved</span>
+                <button class="quick-ask-close" title="Close" @onclick="() => open = false">✕</button>
+            </div>
+            <div class="quick-ask-history">
+                @foreach (var entry in history)
+                {
+                    <div class="quick-ask-q">@entry.Question</div>
+                    <div class="quick-ask-a rich-content">@((MarkupString)entry.AnswerHtml)</div>
+                    @if (!entry.IsError)
+                    {
+                        <button class="action-btn secondary" @onclick="() => SaveAsConcept(entry.Question, entry.AnswerHtml)">Save as Concept</button>
+                    }
+                }
+                @if (busy)
+                {
+                    <div class="quick-ask-a">Thinking…</div>
+                }
+            </div>
+            <div class="quick-ask-input">
+                <input class="field-input" @bind="question" @bind:event="oninput"
+                       placeholder="e.g. syntax for C# pattern matching"
+                       @onkeyup="@(e => { if (e.Key == "Enter") { _ = AskAsync(); } })" />
+                <button class="action-btn primary" disabled="@(busy || string.IsNullOrWhiteSpace(question))"
+                        @onclick="AskAsync">Ask</button>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private bool open;
+    private bool busy;
+    private string question = string.Empty;
+
+    // Circuit-scoped: cleared on refresh/new circuit, intentionally never persisted.
+    private readonly List<HistoryEntry> history = new();
+
+    private async Task AskAsync()
+    {
+        var q = question.Trim();
+        if (q.Length == 0 || busy) return;
+        question = string.Empty;
+        busy = true;
+        try
+        {
+            var settings = await AiSettingsService.GetAsync();
+            var answer = await Assistant.AnswerQuickQuestionAsync(q, settings);
+            history.Add(new HistoryEntry(q, NotesService.Sanitize(answer), IsError: false));
+        }
+        catch
+        {
+            history.Add(new HistoryEntry(q, "<p>Sorry, that question couldn't be answered right now.</p>", IsError: true));
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void SaveAsConcept(string q, string answerHtml)
+    {
+        ConceptDraft.Set(title: q, summary: null, bodyHtml: answerHtml);
+        Nav.NavigateTo("/notes?draft=1");
+    }
+
+    private sealed record HistoryEntry(string Question, string AnswerHtml, bool IsError);
+}

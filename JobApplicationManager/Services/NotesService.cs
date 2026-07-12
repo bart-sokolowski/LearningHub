@@ -34,6 +34,10 @@ namespace JobApplicationManager.Services
             return sanitizer;
         }
 
+        /// <summary>Shared sanitizer for any HTML rendered via MarkupString outside notes
+        /// themselves (e.g. AI-generated answers) — same allow-list as note bodies.</summary>
+        public static string Sanitize(string html) => Sanitizer.Sanitize(html ?? "");
+
         // Matches hrefs the wiki-link autocomplete inserts: /notes/{guid}
         private static readonly Regex NoteLinkRegex =
             new(@"href\s*=\s*""/notes/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})""",
