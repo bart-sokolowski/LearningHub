@@ -1,0 +1,609 @@
+- generic [ref=f1e2]:
+  - generic [ref=f1e4]:
+    - generic [ref=f1e5]:
+      - generic [ref=f1e6]: JT
+      - generic [ref=f1e7]:
+        - heading "JobTracker" [level=1] [ref=f1e8]
+        - paragraph [ref=f1e9]: Career Manager
+    - navigation [ref=f1e10]:
+      - generic [ref=f1e11]:
+        - generic [ref=f1e12]: Main
+        - link "Dashboard" [ref=f1e13] [cursor=pointer]:
+          - /url: /
+          - generic [ref=f1e14]: Dashboard
+        - link "All Applications" [ref=f1e16] [cursor=pointer]:
+          - /url: /applications
+          - generic [ref=f1e17]: All Applications
+        - link "Pipeline Board" [ref=f1e19] [cursor=pointer]:
+          - /url: /board
+          - generic [ref=f1e20]: Pipeline Board
+        - link "Notes" [ref=f1e22] [cursor=pointer]:
+          - /url: /notes
+          - generic [ref=f1e23]: Notes
+        - link "Documents" [ref=f1e25] [cursor=pointer]:
+          - /url: /documents
+          - generic [ref=f1e26]: Documents
+      - generic [ref=f1e28]:
+        - generic [ref=f1e29]: Quick Actions
+        - link "+ New Application" [ref=f1e30] [cursor=pointer]:
+          - /url: /applications/new
+          - generic [ref=f1e31]: +
+          - generic [ref=f1e32]: New Application
+        - link "My Profile" [ref=f1e34] [cursor=pointer]:
+          - /url: /profile
+          - generic [ref=f1e35]: My Profile
+    - generic [ref=f1e38]:
+      - generic [ref=f1e39]: B
+      - generic [ref=f1e40]:
+        - generic "bartsokolowski95@gmail.com" [ref=f1e41]
+        - generic [ref=f1e42]: Signed in
+      - button "☾" [ref=f1e43] [cursor=pointer]
+      - button "⏻" [ref=f1e45] [cursor=pointer]
+  - main [ref=f1e46]:
+    - article [ref=f1e47]:
+      - generic [ref=f1e50]:
+        - generic [ref=f1e51]:
+          - generic [ref=f1e52]:
+            - heading "My Notes" [level=1] [ref=f1e53]
+            - paragraph [ref=f1e54]: Capture ideas, link them, and explore your learning clusters
+          - generic [ref=f1e55]:
+            - link "🕸 Graph" [ref=f1e56] [cursor=pointer]:
+              - /url: /notes/graph
+            - link "🎴 Review" [ref=f1e57] [cursor=pointer]:
+              - /url: /notes/review
+            - button "↓ Download Summary" [ref=f1e58] [cursor=pointer]:
+              - generic [ref=f1e59]: ↓
+              - generic [ref=f1e60]: Download Summary
+            - button "+ New Note" [ref=f1e61] [cursor=pointer]:
+              - generic [ref=f1e62]: +
+              - text: New Note
+        - generic [ref=f1e63]:
+          - textbox "Search notes..." [ref=f1e65]
+          - generic [ref=f1e66]:
+            - generic [ref=f1e67]: "Category:"
+            - combobox [ref=f1e68] [cursor=pointer]:
+              - option "All Categories" [selected]
+              - option "Architecture"
+              - option "Data Types"
+              - option "Tests"
+              - option "Blazor"
+              - option "Objects"
+              - option "C#"
+          - generic [ref=f1e69]:
+            - generic [ref=f1e70]: "Sort:"
+            - combobox [ref=f1e71] [cursor=pointer]:
+              - option "Newest First" [selected]
+              - option "Oldest First"
+              - option "A-Z"
+              - option "Z-A"
+        - generic [ref=f1e73]: Showing 31 of 31 notes
+        - generic [ref=f1e74]:
+          - generic [ref=f1e75]:
+            - generic [ref=f1e76]:
+              - heading "Decoupling Program.cs into Startup.cs" [level=3] [ref=f1e77]
+              - generic [ref=f1e78]: C#
+            - generic [ref=f1e79]:
+              - generic [ref=f1e81]: Feb 11, 2026
+              - generic [ref=f1e83]: "Decoupling Program.cs into Startup.cs is mainly: Organizational, not functional. You gain: ✔ Familiar structure ✔ Cleaner files ✔ Easier testing Step 1 — Create Startup.cs public c..."
+            - generic [ref=f1e84]:
+              - button "Pin" [ref=f1e85] [cursor=pointer]
+              - button "Preview" [ref=f1e86] [cursor=pointer]
+              - button "Edit" [ref=f1e87] [cursor=pointer]
+              - button "Open" [ref=f1e88] [cursor=pointer]
+          - generic [ref=f1e89]:
+            - generic [ref=f1e90]:
+              - heading "Big-O notation" [level=3] [ref=f1e91]
+              - generic [ref=f1e92]: C#
+            - generic [ref=f1e93]:
+              - generic [ref=f1e95]: Feb 09, 2026
+              - generic [ref=f1e97]: "Big-O describes how fast an algorithm grows as input size grows. Not actual time in milliseconds — but growth rate. If input size = n: How many operations happen as n increases? Bi..."
+            - generic [ref=f1e98]:
+              - button "Pin" [ref=f1e99] [cursor=pointer]
+              - button "Preview" [ref=f1e100] [cursor=pointer]
+              - button "Edit" [ref=f1e101] [cursor=pointer]
+              - button "Open" [ref=f1e102] [cursor=pointer]
+          - generic [ref=f1e103]:
+            - generic [ref=f1e104]:
+              - heading "Development “Drives” / Methodologies Comparison" [level=3] [ref=f1e105]
+              - generic [ref=f1e106]: Architecture
+            - generic [ref=f1e107]:
+              - generic [ref=f1e109]: Feb 09, 2026
+              - generic [ref=f1e111]: "These describe what guides your design decisions. TDD – Test Driven DevelopmeWorkflow Workflow: -Write failing test -Write minimal code to pass -Refactor -Repeat. Benefits: -Forces..."
+            - generic [ref=f1e112]:
+              - button "Pin" [ref=f1e113] [cursor=pointer]
+              - button "Preview" [ref=f1e114] [cursor=pointer]
+              - button "Edit" [ref=f1e115] [cursor=pointer]
+              - button "Open" [ref=f1e116] [cursor=pointer]
+          - generic [ref=f1e117]:
+            - generic [ref=f1e118]:
+              - heading "Boxing & Unboxing" [level=3] [ref=f1e119]
+              - generic [ref=f1e120]: Objects
+            - generic [ref=f1e121]:
+              - generic [ref=f1e123]: Feb 09, 2026
+              - generic [ref=f1e125]: "Boxing = converting a value type (struct, int, double, etc.) into a reference type (object or interface). int x = 10; object obj = x; // boxing What actually happens: -CLR allocate..."
+            - generic [ref=f1e126]:
+              - button "Pin" [ref=f1e127] [cursor=pointer]
+              - button "Preview" [ref=f1e128] [cursor=pointer]
+              - button "Edit" [ref=f1e129] [cursor=pointer]
+              - button "Open" [ref=f1e130] [cursor=pointer]
+          - generic [ref=f1e131]:
+            - generic [ref=f1e132]:
+              - heading "Composition vs Inheritance" [level=3] [ref=f1e133]
+              - generic [ref=f1e134]: C#
+            - generic [ref=f1e135]:
+              - generic [ref=f1e137]: Feb 09, 2026
+              - generic [ref=f1e139]: 1 linked note(s)
+              - generic [ref=f1e141]: "Inheritance (\"is-a\"): class Animal { } class Dog : Animal { } Dog is an Animal. Problems: -Tight coupling -Hard to change -Fragile base class problem Composition (\"has-a\"): class D..."
+            - generic [ref=f1e142]:
+              - button "Pin" [ref=f1e143] [cursor=pointer]
+              - button "Preview" [ref=f1e144] [cursor=pointer]
+              - button "Edit" [ref=f1e145] [cursor=pointer]
+              - button "Open" [ref=f1e146] [cursor=pointer]
+          - generic [ref=f1e147]:
+            - generic [ref=f1e148]:
+              - heading "Unit vs Integration Tests" [level=3] [ref=f1e149]
+              - generic [ref=f1e150]: Tests
+            - generic [ref=f1e151]:
+              - generic [ref=f1e153]: Feb 09, 2026
+              - generic [ref=f1e155]: 1 linked note(s)
+              - generic [ref=f1e157]: "Testing types differ by scope. Unit Tests Test single class in isolation. [Test] public void Add_AddsTwoNumbers() { var calc = new Calculator(); Assert.AreEqual(5, calc.Add(2,3));..."
+            - generic [ref=f1e158]:
+              - button "Pin" [ref=f1e159] [cursor=pointer]
+              - button "Preview" [ref=f1e160] [cursor=pointer]
+              - button "Edit" [ref=f1e161] [cursor=pointer]
+              - button "Open" [ref=f1e162] [cursor=pointer]
+          - generic [ref=f1e163]:
+            - generic [ref=f1e164]:
+              - heading "Transient vs Scoped vs Singleton" [level=3] [ref=f1e165]
+              - generic [ref=f1e166]: C#
+            - generic [ref=f1e167]:
+              - generic [ref=f1e169]: Feb 09, 2026
+              - generic [ref=f1e171]: "Defines how long a service instance lives. Transient: services.AddTransient(); New instance every time requested. Use for: -Stateless services -Lightweight objects Scoped: services..."
+            - generic [ref=f1e172]:
+              - button "Pin" [ref=f1e173] [cursor=pointer]
+              - button "Preview" [ref=f1e174] [cursor=pointer]
+              - button "Edit" [ref=f1e175] [cursor=pointer]
+              - button "Open" [ref=f1e176] [cursor=pointer]
+          - generic [ref=f1e177]:
+            - generic [ref=f1e178]:
+              - heading "lock vs Semaphore vs Mutex" [level=3] [ref=f1e179]
+              - generic [ref=f1e180]: C#
+            - generic [ref=f1e181]:
+              - generic [ref=f1e183]: Feb 09, 2026
+              - generic [ref=f1e185]: "lock lock(_lockObj) { // critical section } What it does: Allows one thread at a time. Scope Inside same process. Best For: Protecting in-memory state Simple scenarios Pros: Simple..."
+            - generic [ref=f1e186]:
+              - button "Pin" [ref=f1e187] [cursor=pointer]
+              - button "Preview" [ref=f1e188] [cursor=pointer]
+              - button "Edit" [ref=f1e189] [cursor=pointer]
+              - button "Open" [ref=f1e190] [cursor=pointer]
+          - generic [ref=f1e191]:
+            - generic [ref=f1e192]:
+              - heading "Async void vs Async Task" [level=3] [ref=f1e193]
+              - generic [ref=f1e194]: C#
+            - generic [ref=f1e195]:
+              - generic [ref=f1e197]: Feb 09, 2026
+              - generic [ref=f1e199]: 1 linked note(s)
+              - generic [ref=f1e201]: "What async really does -When a method is marked async, it: -Runs synchronously until the first await -Then returns control to the caller -Continues later when awaited operation com..."
+            - generic [ref=f1e202]:
+              - button "Pin" [ref=f1e203] [cursor=pointer]
+              - button "Preview" [ref=f1e204] [cursor=pointer]
+              - button "Edit" [ref=f1e205] [cursor=pointer]
+              - button "Open" [ref=f1e206] [cursor=pointer]
+          - generic [ref=f1e207]:
+            - generic [ref=f1e208]:
+              - heading "Select vs SelectMany" [level=3] [ref=f1e209]
+              - generic [ref=f1e210]: C#
+            - generic [ref=f1e211]:
+              - generic [ref=f1e213]: Feb 09, 2026
+              - generic [ref=f1e215]: 1 linked note(s)
+              - generic [ref=f1e217]: "Select Transforms each element. orders.Select(o => o.Items); => Result: collection of collections. SelectMany Flattens. orders.SelectMany(o => o.Items); Result: single collection...."
+            - generic [ref=f1e218]:
+              - button "Pin" [ref=f1e219] [cursor=pointer]
+              - button "Preview" [ref=f1e220] [cursor=pointer]
+              - button "Edit" [ref=f1e221] [cursor=pointer]
+              - button "Open" [ref=f1e222] [cursor=pointer]
+          - generic [ref=f1e223]:
+            - generic [ref=f1e224]:
+              - heading "Deferred vs Immediate Execution" [level=3] [ref=f1e225]
+              - generic [ref=f1e226]: C#
+            - generic [ref=f1e227]:
+              - generic [ref=f1e229]: Feb 09, 2026
+              - generic [ref=f1e231]: "LINQ queries don’t run immediately. var query = users.Where(u => u.Active); Runs only when enumerated: foreach(var u in query) { }... Immediate execution var list = users.Where(u =..."
+            - generic [ref=f1e232]:
+              - button "Pin" [ref=f1e233] [cursor=pointer]
+              - button "Preview" [ref=f1e234] [cursor=pointer]
+              - button "Edit" [ref=f1e235] [cursor=pointer]
+              - button "Open" [ref=f1e236] [cursor=pointer]
+          - generic [ref=f1e237]:
+            - generic [ref=f1e238]:
+              - heading "DTO vs Entity vs ViewModel" [level=3] [ref=f1e239]
+              - generic [ref=f1e240]: Data Types
+            - generic [ref=f1e241]:
+              - generic [ref=f1e243]: Feb 09, 2026
+              - generic [ref=f1e245]: DTO (Data Transfer Object) Used for API communication, Flat object used to move data. Entity Represents domain data + behavior. ViewModel Tailored for UI needs. Why separation matt...
+            - generic [ref=f1e246]:
+              - button "Pin" [ref=f1e247] [cursor=pointer]
+              - button "Preview" [ref=f1e248] [cursor=pointer]
+              - button "Edit" [ref=f1e249] [cursor=pointer]
+              - button "Open" [ref=f1e250] [cursor=pointer]
+          - generic [ref=f1e251]:
+            - generic [ref=f1e252]:
+              - heading "Const vs Readonly" [level=3] [ref=f1e253]
+              - generic [ref=f1e254]: C#
+            - generic [ref=f1e255]:
+              - generic [ref=f1e257]: Feb 09, 2026
+              - generic [ref=f1e259]: "Const: -Compile-time constant -Must be known at compile time Readonly: -Set at runtime -Can be assigned in constructor public const int MaxUsers = 100; public readonly Guid Id = Gu..."
+            - generic [ref=f1e260]:
+              - button "Pin" [ref=f1e261] [cursor=pointer]
+              - button "Preview" [ref=f1e262] [cursor=pointer]
+              - button "Edit" [ref=f1e263] [cursor=pointer]
+              - button "Open" [ref=f1e264] [cursor=pointer]
+          - generic [ref=f1e265]:
+            - generic [ref=f1e266]:
+              - heading "Object Oriented Principles" [level=3] [ref=f1e267]
+              - generic [ref=f1e268]: C#
+            - generic [ref=f1e269]:
+              - generic [ref=f1e271]: Feb 09, 2026
+              - generic [ref=f1e273]: 2 linked note(s)
+              - generic [ref=f1e275]: "Encapsulation: Bundle data and behavior together and restrict direct access. Hide internal state Expose controlled access via methods/properties private int _age; public int Age =>..."
+            - generic [ref=f1e276]:
+              - button "Pin" [ref=f1e277] [cursor=pointer]
+              - button "Preview" [ref=f1e278] [cursor=pointer]
+              - button "Edit" [ref=f1e279] [cursor=pointer]
+              - button "Open" [ref=f1e280] [cursor=pointer]
+          - generic [ref=f1e281]:
+            - generic [ref=f1e282]:
+              - heading "IDisposable" [level=3] [ref=f1e283]
+              - generic [ref=f1e284]: C#
+            - generic [ref=f1e285]:
+              - generic [ref=f1e287]: Feb 08, 2026
+              - generic [ref=f1e289]: 1 linked note(s)
+              - generic [ref=f1e291]: It signals that an object owns unmanaged resources or expensive managed resources and must release them explicitly. It allows Deterministic cleanup (you decide when resources are r...
+            - generic [ref=f1e292]:
+              - button "Pin" [ref=f1e293] [cursor=pointer]
+              - button "Preview" [ref=f1e294] [cursor=pointer]
+              - button "Edit" [ref=f1e295] [cursor=pointer]
+              - button "Open" [ref=f1e296] [cursor=pointer]
+          - generic [ref=f1e297]:
+            - generic [ref=f1e298]:
+              - heading "Stack vs Heap" [level=3] [ref=f1e299]
+              - generic [ref=f1e300]: C#
+            - generic [ref=f1e301]:
+              - generic [ref=f1e303]: Feb 08, 2026
+              - generic [ref=f1e305]: 1 linked note(s)
+              - generic [ref=f1e307]: Feature Stack Heap Purpose Stores local variables & value types Stores objects & reference types Allocation speed Very fast Slower than stack Deallocation Automatic (scope-based) G...
+            - generic [ref=f1e308]:
+              - button "Pin" [ref=f1e309] [cursor=pointer]
+              - button "Preview" [ref=f1e310] [cursor=pointer]
+              - button "Edit" [ref=f1e311] [cursor=pointer]
+              - button "Open" [ref=f1e312] [cursor=pointer]
+          - generic [ref=f1e313]:
+            - generic [ref=f1e314]:
+              - heading "Value vs Reference Types" [level=3] [ref=f1e315]
+              - generic [ref=f1e316]: Data Types
+            - generic [ref=f1e317]:
+              - generic [ref=f1e319]: Feb 08, 2026
+              - generic [ref=f1e321]: 1 linked note(s)
+              - generic [ref=f1e323]: "Value Types - Store the actual value directly - When assigned, they are copied Common value types int double float decimal bool char struct enum DateTime a: 5 b: 5 Reference Types..."
+            - generic [ref=f1e324]:
+              - button "Pin" [ref=f1e325] [cursor=pointer]
+              - button "Preview" [ref=f1e326] [cursor=pointer]
+              - button "Edit" [ref=f1e327] [cursor=pointer]
+              - button "Open" [ref=f1e328] [cursor=pointer]
+          - generic [ref=f1e329]:
+            - generic [ref=f1e330]:
+              - heading "Access Modifiers" [level=3] [ref=f1e331]
+              - generic [ref=f1e332]: C#
+            - generic [ref=f1e333]:
+              - generic [ref=f1e335]: Feb 08, 2026
+              - generic [ref=f1e337]: 1 linked note(s)
+              - generic [ref=f1e339]: "-public Accessible from anywhere. -private Accessible only within the same class. -protected Accessible within the class and derived (child) classes. -internal Accessible anywhere..."
+            - generic [ref=f1e340]:
+              - button "Pin" [ref=f1e341] [cursor=pointer]
+              - button "Preview" [ref=f1e342] [cursor=pointer]
+              - button "Edit" [ref=f1e343] [cursor=pointer]
+              - button "Open" [ref=f1e344] [cursor=pointer]
+          - generic [ref=f1e345]:
+            - generic [ref=f1e346]:
+              - heading "IQueryable<T>" [level=3] [ref=f1e347]
+              - generic [ref=f1e348]: Data Types
+            - generic [ref=f1e349]:
+              - generic [ref=f1e351]: Feb 08, 2026
+              - generic [ref=f1e353]: 1 linked note(s)
+              - generic [ref=f1e355]: IQueryable represents a query that hasn’t been executed yet and can be translated to another query language (most commonly SQL). IQueryable users = db.Users.Where(u => u.IsActive);...
+            - generic [ref=f1e356]:
+              - button "Pin" [ref=f1e357] [cursor=pointer]
+              - button "Preview" [ref=f1e358] [cursor=pointer]
+              - button "Edit" [ref=f1e359] [cursor=pointer]
+              - button "Open" [ref=f1e360] [cursor=pointer]
+          - generic [ref=f1e361]:
+            - generic [ref=f1e362]:
+              - heading "List vs IEnumerable" [level=3] [ref=f1e363]
+              - generic [ref=f1e364]: Data Types
+            - generic [ref=f1e365]:
+              - generic [ref=f1e367]: Feb 08, 2026
+              - generic [ref=f1e369]: 1 linked note(s)
+              - generic [ref=f1e371]: "IEnumerable is an interface that represents a sequence you can iterate over. Key characteristics: -Can be iterated (foreach) -Can be lazy (evaluated only when iterated) -Does not g..."
+            - generic [ref=f1e372]:
+              - button "Pin" [ref=f1e373] [cursor=pointer]
+              - button "Preview" [ref=f1e374] [cursor=pointer]
+              - button "Edit" [ref=f1e375] [cursor=pointer]
+              - button "Open" [ref=f1e376] [cursor=pointer]
+          - generic [ref=f1e377]:
+            - generic [ref=f1e378]:
+              - heading "Result patterns" [level=3] [ref=f1e379]
+              - generic [ref=f1e380]: C#
+            - generic [ref=f1e381]:
+              - generic [ref=f1e383]: Feb 08, 2026
+              - generic [ref=f1e385]: "Modern best practice (recommended approach) ✅ Use HTTP status codes correctly ✅ Use a consistent error body shape 400 Bad Request { \"error\": { \"code\": \"VALIDATION_FAILED\", \"message..."
+            - generic [ref=f1e386]:
+              - button "Pin" [ref=f1e387] [cursor=pointer]
+              - button "Preview" [ref=f1e388] [cursor=pointer]
+              - button "Edit" [ref=f1e389] [cursor=pointer]
+              - button "Open" [ref=f1e390] [cursor=pointer]
+          - generic [ref=f1e391]:
+            - generic [ref=f1e392]:
+              - heading "Interface vs Abstract class" [level=3] [ref=f1e393]
+              - generic [ref=f1e394]: C#
+            - generic [ref=f1e395]:
+              - generic [ref=f1e397]: Feb 08, 2026
+              - generic [ref=f1e399]: "What is an interface? An interface defines a contract. public interface IPaymentService { void Pay(decimal amount); } Key traits: ❌ No implementation (mostly*) ❌ No state (no field..."
+            - generic [ref=f1e400]:
+              - button "Pin" [ref=f1e401] [cursor=pointer]
+              - button "Preview" [ref=f1e402] [cursor=pointer]
+              - button "Edit" [ref=f1e403] [cursor=pointer]
+              - button "Open" [ref=f1e404] [cursor=pointer]
+          - generic [ref=f1e405]:
+            - generic [ref=f1e406]:
+              - heading "Accessing internal call in Test project" [level=3] [ref=f1e407]
+              - generic [ref=f1e408]: Tests
+            - generic [ref=f1e409]:
+              - generic [ref=f1e411]: Feb 08, 2026
+              - generic [ref=f1e413]: 1 linked note(s)
+              - generic [ref=f1e415]: "The correct way: InternalsVisibleTo C# has a built-in mechanism specifically for this. In AssemblyInfo.cs or directly in the .csproj: YourProject.Tests *YourProject.Tests must matc..."
+            - generic [ref=f1e416]:
+              - button "Pin" [ref=f1e417] [cursor=pointer]
+              - button "Preview" [ref=f1e418] [cursor=pointer]
+              - button "Edit" [ref=f1e419] [cursor=pointer]
+              - button "Open" [ref=f1e420] [cursor=pointer]
+          - generic [ref=f1e421]:
+            - generic [ref=f1e422]:
+              - heading "SOLID Principles" [level=3] [ref=f1e423]
+              - generic [ref=f1e424]: C#
+            - generic [ref=f1e425]:
+              - generic [ref=f1e427]: Feb 08, 2026
+              - generic [ref=f1e429]: 1 linked note(s)
+              - generic [ref=f1e431]: "S – Single Responsibility Principle (SRP) (A class should have only one reason to change.) Example: ❌ UserManager that handles authentication, logging, and email notifications ✅ Sp..."
+            - generic [ref=f1e432]:
+              - button "Pin" [ref=f1e433] [cursor=pointer]
+              - button "Preview" [ref=f1e434] [cursor=pointer]
+              - button "Edit" [ref=f1e435] [cursor=pointer]
+              - button "Open" [ref=f1e436] [cursor=pointer]
+          - generic [ref=f1e437]:
+            - generic [ref=f1e438]:
+              - heading "Func" [level=3] [ref=f1e439]
+              - generic [ref=f1e440]: C#
+            - generic [ref=f1e441]:
+              - generic [ref=f1e443]: Feb 08, 2026
+              - generic [ref=f1e445]: 1 linked note(s)
+              - generic [ref=f1e447]: What is Func? Func is a generic delegate that represents a method that returns a value. Func getNumber = () => 42; var evens = numbers.Where(n => n % 2 == 0);
+            - generic [ref=f1e448]:
+              - button "Pin" [ref=f1e449] [cursor=pointer]
+              - button "Preview" [ref=f1e450] [cursor=pointer]
+              - button "Edit" [ref=f1e451] [cursor=pointer]
+              - button "Open" [ref=f1e452] [cursor=pointer]
+          - generic [ref=f1e453]:
+            - generic [ref=f1e454]:
+              - heading "Predicate" [level=3] [ref=f1e455]
+              - generic [ref=f1e456]: C#
+            - generic [ref=f1e457]:
+              - generic [ref=f1e459]: Feb 08, 2026
+              - generic [ref=f1e461]: 1 linked note(s)
+              - generic [ref=f1e463]: "Predicate is a built-in delegate that represents a method which: -Takes one parameter of type T -Returns a bool Predicate == Func Predicate vs Func Feature Predicate Func Parameter..."
+            - generic [ref=f1e464]:
+              - button "Pin" [ref=f1e465] [cursor=pointer]
+              - button "Preview" [ref=f1e466] [cursor=pointer]
+              - button "Edit" [ref=f1e467] [cursor=pointer]
+              - button "Open" [ref=f1e468] [cursor=pointer]
+          - generic [ref=f1e469]:
+            - generic [ref=f1e470]:
+              - heading "Sync vs Async" [level=3] [ref=f1e471]
+              - generic [ref=f1e472]: C#
+            - generic [ref=f1e473]:
+              - generic [ref=f1e475]: Feb 08, 2026
+              - generic [ref=f1e477]: 1 linked note(s)
+              - generic [ref=f1e479]: Synchronous version (thread is blocked) var user = GetUser(); // thread waits here var orders = GetOrders(user.Id); // thread waits again -Thread sits idle -Cannot do anything else...
+            - generic [ref=f1e480]:
+              - button "Pin" [ref=f1e481] [cursor=pointer]
+              - button "Preview" [ref=f1e482] [cursor=pointer]
+              - button "Edit" [ref=f1e483] [cursor=pointer]
+              - button "Open" [ref=f1e484] [cursor=pointer]
+          - generic [ref=f1e485]:
+            - generic [ref=f1e486]:
+              - heading "Blazor Component Lifecycle" [level=3] [ref=f1e487]
+              - generic [ref=f1e488]: Blazor
+            - generic [ref=f1e489]:
+              - generic [ref=f1e491]: Feb 08, 2026
+              - generic [ref=f1e493]: "A Blazor component goes through roughly this flow: -Component is created -Parameters are set -Component is initialized -Component renders -After render logic runs -Re-renders happe..."
+            - generic [ref=f1e494]:
+              - button "Pin" [ref=f1e495] [cursor=pointer]
+              - button "Preview" [ref=f1e496] [cursor=pointer]
+              - button "Edit" [ref=f1e497] [cursor=pointer]
+              - button "Open" [ref=f1e498] [cursor=pointer]
+          - generic [ref=f1e499]:
+            - generic [ref=f1e500]:
+              - heading "Throttle vs Debounce" [level=3] [ref=f1e501]
+              - generic [ref=f1e502]: C#
+            - generic [ref=f1e503]:
+              - generic [ref=f1e505]: Feb 08, 2026
+              - generic [ref=f1e507]: Throttle limits how often a function can run. A throttled function will run at most once every X milliseconds, no matter how many times the event fires. Even if the user keeps trig...
+            - generic [ref=f1e508]:
+              - button "Pin" [ref=f1e509] [cursor=pointer]
+              - button "Preview" [ref=f1e510] [cursor=pointer]
+              - button "Edit" [ref=f1e511] [cursor=pointer]
+              - button "Open" [ref=f1e512] [cursor=pointer]
+          - generic [ref=f1e513]:
+            - generic [ref=f1e514]:
+              - heading "Class vs Record vs Struct" [level=3] [ref=f1e515]
+              - generic [ref=f1e516]: Objects
+            - generic [ref=f1e517]:
+              - generic [ref=f1e519]: Feb 08, 2026
+              - generic [ref=f1e521]: "Class Reference type Stored on the heap Mutable (usually) Reference equality (by default) Usage: Entities, services, long-lived objects EXAMPLE: var p1 = new Person { Name = \"Anna\"..."
+            - generic [ref=f1e522]:
+              - button "Pin" [ref=f1e523] [cursor=pointer]
+              - button "Preview" [ref=f1e524] [cursor=pointer]
+              - button "Edit" [ref=f1e525] [cursor=pointer]
+              - button "Open" [ref=f1e526] [cursor=pointer]
+          - generic [ref=f1e527]:
+            - generic [ref=f1e528]:
+              - heading "Class / Member Modifiers" [level=3] [ref=f1e529]
+              - generic [ref=f1e530]: C#
+            - generic [ref=f1e531]:
+              - generic [ref=f1e533]: Feb 08, 2026
+              - generic [ref=f1e535]: 1 linked note(s)
+              - generic [ref=f1e537]: "-virtual Allows a method or property to be overridden in a derived class. -override Replaces a virtual/abstract member implementation in a base class. -abstract Declares a member o..."
+            - generic [ref=f1e538]:
+              - button "Pin" [ref=f1e539] [cursor=pointer]
+              - button "Preview" [ref=f1e540] [cursor=pointer]
+              - button "Edit" [ref=f1e541] [cursor=pointer]
+              - button "Open" [ref=f1e542] [cursor=pointer]
+      - generic [ref=f1e544]:
+        - generic [ref=f1e545]:
+          - heading "Create New Note" [level=4] [ref=f1e546]
+          - button "×" [ref=f1e547] [cursor=pointer]
+        - generic [ref=f1e549]:
+          - generic [ref=f1e550]:
+            - generic [ref=f1e551]: Title *
+            - textbox [ref=f1e552]: Playwright repro note
+          - generic [ref=f1e553]:
+            - generic [ref=f1e554]: Category *
+            - generic [ref=f1e556] [cursor=pointer]:
+              - checkbox "Create new category" [ref=f1e557]
+              - generic [ref=f1e558]: Create new category
+            - combobox [ref=f1e559] [cursor=pointer]:
+              - option "Select category"
+              - option "Architecture"
+              - option "Data Types"
+              - option "Tests"
+              - option "Blazor"
+              - option "Objects"
+              - option "C#" [selected]
+          - generic [ref=f1e560]:
+            - generic [ref=f1e561]: Description *
+            - generic [ref=f1e562]:
+              - toolbar [ref=f1e563]:
+                - generic [ref=f1e565]:
+                  - button "Normal" [ref=f1e566] [cursor=pointer]:
+                    - text: Normal
+                    - img [ref=f1e567]
+                  - text: Heading 1 Heading 2 Heading 3 Normal
+                - generic [ref=f1e570]:
+                  - button "bold" [ref=f1e571] [cursor=pointer]:
+                    - img [ref=f1e572]
+                  - button "italic" [ref=f1e575] [cursor=pointer]:
+                    - img [ref=f1e576]
+                  - button "underline" [ref=f1e578] [cursor=pointer]:
+                    - img [ref=f1e579]
+                  - button "strike" [ref=f1e582] [cursor=pointer]:
+                    - img [ref=f1e583]
+                - generic [ref=f1e587]:
+                  - button [ref=f1e589] [cursor=pointer]:
+                    - img [ref=f1e590]
+                  - button [ref=f1e593] [cursor=pointer]:
+                    - img [ref=f1e594]
+                - generic [ref=f1e643]:
+                  - 'button "list: ordered" [ref=f1e644] [cursor=pointer]':
+                    - img [ref=f1e645]
+                  - 'button "list: bullet" [ref=f1e649] [cursor=pointer]':
+                    - img [ref=f1e650]
+                  - 'button "list: check" [ref=f1e651] [cursor=pointer]':
+                    - img [ref=f1e652]
+                - generic [ref=f1e656]:
+                  - button "blockquote" [ref=f1e657] [cursor=pointer]:
+                    - img [ref=f1e658]
+                  - button "code-block" [ref=f1e663] [cursor=pointer]:
+                    - img [ref=f1e664]
+                  - button "link" [ref=f1e668] [cursor=pointer]:
+                    - img [ref=f1e669]
+                - button "clean" [ref=f1e674] [cursor=pointer]:
+                  - img [ref=f1e675]
+              - generic [ref=f1e680]:
+                - paragraph [ref=f1e682]: This is a repro description.
+                - text: "Visit URL: EditRemove"
+            - generic [ref=f1e683]:
+              - text: "Tip: type"
+              - strong [ref=f1e684]: "[["
+              - text: to link another note inline.
+          - generic [ref=f1e685]:
+            - generic [ref=f1e686]: Accent Color
+            - generic [ref=f1e687]:
+              - button "blue" [ref=f1e688] [cursor=pointer]
+              - button "green" [ref=f1e689] [cursor=pointer]
+              - button "amber" [ref=f1e690] [cursor=pointer]
+              - button "rose" [ref=f1e691] [cursor=pointer]
+              - button "violet" [ref=f1e692] [cursor=pointer]
+          - generic [ref=f1e693]:
+            - generic [ref=f1e694]: Tags (comma separated)
+            - textbox "e.g. csharp, interviews, ef-core" [ref=f1e695]
+          - generic [ref=f1e696]:
+            - generic [ref=f1e697]: Related application (optional)
+            - combobox [ref=f1e698] [cursor=pointer]:
+              - option "None" [selected]
+              - option "CIBC"
+              - option "TransFICC"
+              - option "OAG"
+              - option "Gilmartins"
+              - option "Port of Dover"
+              - option "Company by the Gatwick (From Avanti)"
+              - option "RELX"
+              - option "Expleo Group"
+              - option "Clear Bank"
+              - option "Focused"
+              - option "Ebury"
+              - option "Insignis"
+              - option "Atos"
+              - option "NewOrbit"
+              - option "MindLink"
+              - option "Trayport"
+              - option "Bee Ethical"
+              - option "RSM"
+              - option "Infot Tack"
+              - option "Millbrook Healthcare"
+              - option "Trade Nation"
+              - option "Pacific Life Re"
+              - option "Saba AI"
+              - option "Trainline"
+              - option "Spacehive"
+              - option "Alpha FMC"
+              - option "Instana"
+              - option "Twenty Four Asset Management"
+              - option "Caxton"
+              - option "Royal Mail"
+              - option "ROLLER"
+              - option "Talentedge"
+              - option "Just Group"
+              - option "Love the Sales"
+              - option "Ontik"
+              - option "Radley Yeldar"
+              - option "Nous"
+              - option "Inforcer"
+              - option "FundsApp"
+              - option "CME Group"
+              - option "Firebolt Technologies"
+              - option "Spectrum IT"
+              - option "Akkodis"
+              - option "Softwire"
+              - option "CATCHES"
+              - option "Insightful Technology"
+              - option "DrDoctor"
+              - option "Checkout"
+              - option "Emma Finance"
+              - option "Numi"
+          - generic [ref=f1e699]:
+            - generic [ref=f1e700]: Flashcard
+            - generic [ref=f1e701] [cursor=pointer]:
+              - 'checkbox "Reviewable: title = question, body = answer" [ref=f1e702]'
+              - generic [ref=f1e703]: "Reviewable: title = question, body = answer"
+          - generic [ref=f1e705]:
+            - button "Cancel" [ref=f1e706] [cursor=pointer]
+            - button "Save Note" [active] [ref=f1e707] [cursor=pointer]
