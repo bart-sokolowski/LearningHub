@@ -74,6 +74,7 @@ namespace JobApplicationManager
             services.AddScoped<IDocumentsService, DocumentsService>();
             services.AddScoped<IBusinessCardService, BusinessCardService>();
             services.AddHttpClient<IAiService, ClaudeAiService>();
+            services.AddHttpClient<IContentAssistant, GeminiContentAssistant>();
             services.AddScoped<INotesService, NotesService>();
             services.AddScoped<ICategoryService, CategoryService>();
             services.AddScoped<ILinkedNotesService, LinkedNotesService>();
