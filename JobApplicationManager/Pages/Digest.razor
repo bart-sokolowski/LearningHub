@@ -1,0 +1,138 @@
+@page "/digest"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@using JobApplicationManager.Models.LearningHub
+@using JobApplicationManager.Services
+@inject IArticlesService Articles
+@inject ConceptDraftService ConceptDraft
+@inject NavigationManager Nav
+
+<div class="form-container">
+    <div class="form-wrapper">
+        <div class="applications-container">
+            <div class="page-header">
+                <div class="header-content">
+                    <h1 class="page-title">Reading Digest</h1>
+                    <p class="page-subtitle">Articles pulled in by the feed poller — promote the good ones to notes</p>
+                </div>
+            </div>
+
+            @if (isLoading)
+            {
+                <div class="loading-state">
+                    <div class="spinner"></div>
+                    <p>Loading digest...</p>
+                </div>
+            }
+            else
+            {
+                <div class="controls-bar">
+                    <div class="filter-group">
+                        <label class="filter-label">Category:</label>
+                        <select class="filter-select" @bind="categoryFilter">
+                            <option value="">All categories</option>
+                            @foreach (var c in categories)
+                            {
+                                <option value="@c">@c</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+
+                @if (!Filtered.Any())
+                {
+                    <div class="empty-state">
+                        <div class="empty-icon">&mdash;</div>
+                        <h3 class="empty-title">No articles yet</h3>
+                        <p class="empty-text">The feed poller runs every few hours — check back soon.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="applications-grid">
+                        @foreach (var a in Filtered)
+                        {
+                            <div class="application-card">
+                                <div class="card-header">
+                                    <div>
+                                        <h3 class="company-name"><a class="website-link" href="@a.Url" target="_blank" rel="noopener">@a.Title</a></h3>
+                                        <div style="margin-top:0.4rem; display:flex; gap:0.4rem; flex-wrap:wrap;">
+                                            <span class="status-badge">@a.SourceName</span>
+                                            @if (a.AutoCategory is not null)
+                                            {
+                                                <span class="status-badge">@a.AutoCategory</span>
+                                            }
+                                            @if (a.Status == ArticleStatus.Saved)
+                                            {
+                                                <span class="status-badge">saved</span>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="card-body">
+                                    <p>@a.Summary</p>
+                                </div>
+                                <div class="card-actions">
+                                    <button class="action-btn primary" disabled="@busyIds.Contains(a.Id)" @onclick="() => PromoteAsync(a)">Promote to Concept</button>
+                                    <button class="action-btn secondary" disabled="@busyIds.Contains(a.Id)" @onclick="() => SetStatusAsync(a, ArticleStatus.Saved)">Save</button>
+                                    <button class="action-btn danger" disabled="@busyIds.Contains(a.Id)" @onclick="() => SetStatusAsync(a, ArticleStatus.Dismissed)">Dismiss</button>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<Article> articles = new();
+    private List<string> categories = new();
+    private string categoryFilter = string.Empty;
+    private bool isLoading = true;
+    private readonly HashSet<Guid> busyIds = new();
+
+    private IEnumerable<Article> Filtered => string.IsNullOrEmpty(categoryFilter)
+        ? articles
+        : articles.Where(a => a.AutoCategory == categoryFilter);
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        articles = await Articles.GetDigestAsync();
+        categories = articles.Select(a => a.AutoCategory).Where(c => c != null).Select(c => c!).Distinct().OrderBy(c => c).ToList();
+        isLoading = false;
+    }
+
+    private async Task SetStatusAsync(Article a, ArticleStatus status)
+    {
+        if (!busyIds.Add(a.Id)) return;
+        try
+        {
+            await Articles.SetStatusAsync(a.Id, status);
+            await LoadAsync();
+        }
+        finally
+        {
+            busyIds.Remove(a.Id);
+        }
+    }
+
+    private async Task PromoteAsync(Article a)
+    {
+        if (!busyIds.Add(a.Id)) return;
+        try
+        {
+            await Articles.SetStatusAsync(a.Id, ArticleStatus.Promoted);
+            ConceptDraft.Set(a.Title, a.Summary, bodyHtml: null);
+            Nav.NavigateTo("/notes?draft=1");
+        }
+        finally
+        {
+            busyIds.Remove(a.Id);
+        }
+    }
+}
