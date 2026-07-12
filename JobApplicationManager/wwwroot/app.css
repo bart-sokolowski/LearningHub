@@ -642,6 +642,36 @@ html[data-theme="dark"] body {
     border: 1px solid var(--gray-200);
 }
 
+.confidence-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    border: 1px solid var(--gray-200);
+    margin-bottom: 1.5rem;
+    overflow: hidden;
+}
+
+    .confidence-table th,
+    .confidence-table td {
+        padding: 0.75rem 1.25rem;
+        text-align: left;
+        border-bottom: 1px solid var(--gray-200);
+    }
+
+    .confidence-table th {
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--gray-500);
+    }
+
+    .confidence-table tbody tr:last-child td {
+        border-bottom: none;
+    }
+
 /* Search Box */
 .search-box {
     flex: 1;
