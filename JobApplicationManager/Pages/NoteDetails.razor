@@ -11,6 +11,8 @@
 @inject ICategoryService CategoryService
 @inject ToastService ToastService
 @inject NavigationManager Navigation
+@inject IContentAssistant Assistant
+@inject IAiSettingsService AiSettingsService
 
 <div class="form-container">
     <div class="form-wrapper">
@@ -32,6 +34,10 @@
                             <span class="status-badge" style="background: var(--primary-light); color: var(--primary-dark);">
                                 @note.Category?.CategoryName
                             </span>
+                            @if (note.IsAiGenerated)
+                            {
+                                <span class="note-tag" title="Body was AI-generated">@(note.WasEdited ? "AI + edited" : "AI-generated")</span>
+                            }
                             <span style="font-size: 0.875rem; color: var(--gray-500);">
                                 @note.CreatedDateTime.ToLocalTime().ToString("f")
                             </span>
@@ -147,7 +153,25 @@
                         </InputSelect>
                     </div>
                     <div class="form-field full-width">
+                        <label class="field-label">Short description</label>
+                        <InputText class="field-input" @bind-Value="editNote.Summary" placeholder="One or two sentences in your own words" />
+                    </div>
+                    <div class="form-field full-width">
+                        <label class="checkbox-label">
+                            <InputCheckbox @bind-Value="editNote.RequireRecall" />
+                            <span>Active recall: make me write my own explanation before revealing the body</span>
+                        </label>
+                    </div>
+                    <div class="form-field full-width">
                         <label class="field-label required">Description</label>
+                        @if (Assistant.IsConfigured)
+                        {
+                            <button type="button" class="action-btn secondary" style="margin-bottom: 0.5rem;"
+                                    disabled="@(generating || string.IsNullOrWhiteSpace(editNote.Title))"
+                                    @onclick="GenerateBodyAsync">
+                                @(generating ? "Generating…" : "✨ Generate Body")
+                            </button>
+                        }
                         <RichTextEditor @ref="editEditor"
                                         LinkableNotes="@(linkableNotes.Concat(linkedNotes).Select(n => new RichTextEditor.LinkOption(n.Id, n.Title)))"
                                         InitialHtml="@editNote.Description" />
@@ -200,6 +224,7 @@
     private Note? editNote;
     private Guid editCategoryId;
     private RichTextEditor? editEditor;
+    private bool generating;
 
     private bool showDeleteModal;
 
@@ -270,13 +295,43 @@
             Color = note.Color,
             Tags = note.Tags,
             JobApplicationId = note.JobApplicationId,
-            IsFlashcard = note.IsFlashcard
+            IsFlashcard = note.IsFlashcard,
+            Summary = note.Summary,
+            IsAiGenerated = note.IsAiGenerated,
+            WasEdited = note.WasEdited,
+            RequireRecall = note.RequireRecall
         };
         editCategoryId = note.CategoryId;
         showEditModal = true;
     }
 
     private void CloseEditModal() => showEditModal = false;
+
+    private async Task GenerateBodyAsync()
+    {
+        if (editNote == null) return;
+        generating = true;
+        try
+        {
+            var settings = await AiSettingsService.GetAsync();
+            var html = await Assistant.GenerateConceptBodyAsync(
+                editNote.Title, editNote.Summary ?? string.Empty, settings);
+            if (editEditor != null)
+            {
+                await editEditor.SetHtmlAsync(html);
+            }
+            editNote.IsAiGenerated = true;
+            editNote.WasEdited = false;
+        }
+        catch (Exception)
+        {
+            ToastService.ShowError("AI generation failed — check your API key/logs");
+        }
+        finally
+        {
+            generating = false;
+        }
+    }
 
     private async Task SaveEditAsync()
     {

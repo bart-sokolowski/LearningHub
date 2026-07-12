@@ -33,6 +33,11 @@
         return await JS.InvokeAsync<string>("getRichEditorHtml", editorId);
     }
 
+    public async Task SetHtmlAsync(string html)
+    {
+        await JS.InvokeVoidAsync("setRichEditorHtml", editorId, html);
+    }
+
     public async ValueTask DisposeAsync()
     {
         try

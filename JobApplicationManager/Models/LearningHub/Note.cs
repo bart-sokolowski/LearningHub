@@ -25,6 +25,17 @@ namespace JobApplicationManager.Models.LearningHub
         [MaxLength(300)]
         public string? Tags { get; set; }
 
+        // Concept extension: short user-written description; Description remains the long rich-HTML body
+        [MaxLength(500)]
+        public string? Summary { get; set; }
+
+        // True when the body came from the AI assistant; WasEdited flips when the user changes it afterwards
+        public bool IsAiGenerated { get; set; }
+        public bool WasEdited { get; set; }
+
+        // Active recall: when true, viewing/reviewing hides the body until the user submits their own attempt
+        public bool RequireRecall { get; set; }
+
         // Optional link to a job application (e.g. interview prep notes)
         public int? JobApplicationId { get; set; }
 

@@ -357,6 +357,9 @@ namespace JobApplicationManager.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("IsAiGenerated")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("IsFlashcard")
                         .HasColumnType("INTEGER");
 
@@ -365,6 +368,13 @@ namespace JobApplicationManager.Migrations
 
                     b.Property<int?>("JobApplicationId")
                         .HasColumnType("INTEGER");
+
+                    b.Property<bool>("RequireRecall")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("Tags")
                         .HasMaxLength(300)
@@ -380,6 +390,9 @@ namespace JobApplicationManager.Migrations
 
                     b.Property<string>("UserId")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("WasEdited")
+                        .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 

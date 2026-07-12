@@ -100,6 +100,12 @@ window.getRichEditorHtml = function (elementId) {
     return html;
 };
 
+window.setRichEditorHtml = function (elementId, html) {
+    var quill = window.richEditors[elementId];
+    if (!quill) return;
+    quill.clipboard.dangerouslyPasteHTML(html);
+};
+
 window.disposeRichEditor = function (elementId) {
     delete window.richEditors[elementId];
 };

@@ -187,14 +187,20 @@ namespace JobApplicationManager.Services
             var existing = await db.Notes.FirstOrDefaultAsync(n => n.Id == note.Id && n.UserId == userId);
             if (existing == null) return note;
 
+            var sanitizedDescription = Sanitizer.Sanitize(note.Description ?? "");
+            if (existing.IsAiGenerated && existing.Description != sanitizedDescription)
+                existing.WasEdited = true;
+
             existing.Title = note.Title;
-            existing.Description = Sanitizer.Sanitize(note.Description ?? "");
+            existing.Description = sanitizedDescription;
             existing.CategoryId = note.CategoryId;
             existing.IsPinned = note.IsPinned;
             existing.Color = note.Color;
             existing.Tags = note.Tags;
             existing.JobApplicationId = note.JobApplicationId;
             existing.IsFlashcard = note.IsFlashcard;
+            existing.Summary = note.Summary;
+            existing.RequireRecall = note.RequireRecall;
             existing.UpdatedDateTime = DateTime.UtcNow;
             await db.SaveChangesAsync();
             await SyncTextLinksAsync(db, existing, userId);

@@ -14,6 +14,8 @@
 @inject NavigationManager Navigation
 @inject INotesPdfService PdfService
 @inject IJSRuntime JS
+@inject IContentAssistant Assistant
+@inject IAiSettingsService AiSettingsService
 
 <div class="form-container"> 
     <div class="form-wrapper">
@@ -191,7 +193,25 @@
                         }
                     </div>
                     <div class="form-field full-width">
+                        <label class="field-label">Short description</label>
+                        <InputText class="field-input" @bind-Value="newNote.Summary" placeholder="One or two sentences in your own words" />
+                    </div>
+                    <div class="form-field full-width">
+                        <label class="checkbox-label">
+                            <InputCheckbox @bind-Value="newNote.RequireRecall" />
+                            <span>Active recall: make me write my own explanation before revealing the body</span>
+                        </label>
+                    </div>
+                    <div class="form-field full-width">
                         <label class="field-label required">Description</label>
+                        @if (Assistant.IsConfigured)
+                        {
+                            <button type="button" class="action-btn secondary" style="margin-bottom: 0.5rem;"
+                                    disabled="@(generating || string.IsNullOrWhiteSpace(newNote.Title))"
+                                    @onclick="GenerateBodyAsync">
+                                @(generating ? "Generating…" : "✨ Generate Body")
+                            </button>
+                        }
                         <RichTextEditor @ref="createEditor"
                                         LinkableNotes="LinkOptionsFor(null)"
                                         Placeholder="Write your note — type [[ to link another note..." />
@@ -329,7 +349,25 @@
                         </InputSelect>
                     </div>
                     <div class="form-field full-width">
+                        <label class="field-label">Short description</label>
+                        <InputText class="field-input" @bind-Value="editNote.Summary" placeholder="One or two sentences in your own words" />
+                    </div>
+                    <div class="form-field full-width">
+                        <label class="checkbox-label">
+                            <InputCheckbox @bind-Value="editNote.RequireRecall" />
+                            <span>Active recall: make me write my own explanation before revealing the body</span>
+                        </label>
+                    </div>
+                    <div class="form-field full-width">
                         <label class="field-label required">Description</label>
+                        @if (Assistant.IsConfigured)
+                        {
+                            <button type="button" class="action-btn secondary" style="margin-bottom: 0.5rem;"
+                                    disabled="@(generatingEdit || string.IsNullOrWhiteSpace(editNote.Title))"
+                                    @onclick="GenerateEditBodyAsync">
+                                @(generatingEdit ? "Generating…" : "✨ Generate Body")
+                            </button>
+                        }
                         <RichTextEditor @ref="editEditor"
                                         LinkableNotes="LinkOptionsFor(editNote.Id)"
                                         InitialHtml="@editNote.Description" />
@@ -421,6 +459,8 @@
     private Note newNote = new();
     private RichTextEditor? createEditor;
     private RichTextEditor? editEditor;
+    private bool generating;
+    private bool generatingEdit;
     private bool createNewCategory;
     private string? newCategoryName;
     private Guid? newNoteCategoryId;
@@ -536,6 +576,31 @@
 
     private void CloseCreateModal() => showCreateModal = false;
 
+    private async Task GenerateBodyAsync()
+    {
+        generating = true;
+        try
+        {
+            var settings = await AiSettingsService.GetAsync();
+            var html = await Assistant.GenerateConceptBodyAsync(
+                newNote.Title, newNote.Summary ?? string.Empty, settings);
+            if (createEditor != null)
+            {
+                await createEditor.SetHtmlAsync(html);
+            }
+            newNote.IsAiGenerated = true;
+            newNote.WasEdited = false;
+        }
+        catch (Exception)
+        {
+            ToastService.ShowError("AI generation failed — check your API key/logs");
+        }
+        finally
+        {
+            generating = false;
+        }
+    }
+
     private async Task CreateNoteAsync()
     {
         if (createEditor != null)
@@ -614,6 +679,32 @@
     private void CloseEditModal()
     {
         showEditModal = false;
+    }
+
+    private async Task GenerateEditBodyAsync()
+    {
+        if (editNote == null) return;
+        generatingEdit = true;
+        try
+        {
+            var settings = await AiSettingsService.GetAsync();
+            var html = await Assistant.GenerateConceptBodyAsync(
+                editNote.Title, editNote.Summary ?? string.Empty, settings);
+            if (editEditor != null)
+            {
+                await editEditor.SetHtmlAsync(html);
+            }
+            editNote.IsAiGenerated = true;
+            editNote.WasEdited = false;
+        }
+        catch (Exception)
+        {
+            ToastService.ShowError("AI generation failed — check your API key/logs");
+        }
+        finally
+        {
+            generatingEdit = false;
+        }
     }
 
     private async Task SaveEditAsync()
